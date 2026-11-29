@@ -6,7 +6,6 @@ import { ApiResponse } from "../response";
 import type { AppFastify, AppPlugin } from "../types";
 
 export const ApiResponder: AppPlugin = fastifyPlugin(async (fastify: AppFastify) => {
-
     fastify.addHook('preSerialization', async (_request, response, payload) => {
         if (payload instanceof ApiResponse) {
             response.code(payload.status);
@@ -70,6 +69,7 @@ export const ApiResponder: AppPlugin = fastifyPlugin(async (fastify: AppFastify)
         }
 
         // Unhandled System Exception
+        console.error(`[Unhandled Exception] Route ${request.url} encountered an unexpected error:`, error);
         response.code(500);
         return {
             requestId,

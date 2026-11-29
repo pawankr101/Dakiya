@@ -163,6 +163,7 @@ export class Exception extends Error {
 
     static from(error: Error | Exception, options?: ExceptionOptions): Exception {
         if (error instanceof Exception) return error;
-        return new Exception(error.message, { ...options, cause: error });
+        const { code = 'INTERNAL_ERROR', cause } = options ?? {};
+        return new Exception(error, { code, cause: cause ?? error });
     }
 }

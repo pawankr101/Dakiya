@@ -1,1 +1,2 @@
-export * from "./sync.repo";
+export * from "./auth";
+export * from "./sync";

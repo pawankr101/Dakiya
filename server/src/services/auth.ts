@@ -59,7 +59,7 @@ export const verifyPassword = (password: string, storedPassword?: string): Promi
 
 const tokenCacheKey = (token: string): string => {
     const digest = createHash("sha256").update(token).digest("hex");
-    return `${cacheKeyPrefix}:${digest}`;
+    return `${cacheKeyPrefix}-${digest}`;
 };
 
 /**
@@ -71,7 +71,8 @@ const tokenCacheKey = (token: string): string => {
  */
 export const createSession = async (userId: string, clientId: string) => {
     const token = await Jwt.generateToken({ uid: userId, cid: clientId, iat: Hlc.now() });
-    await Cache.setData<Session>(tokenCacheKey(token), { uid: userId, cid: clientId }, sessionTTLInSeconds);
+    const saved = await Cache.setData<Session>(tokenCacheKey(token), { uid: userId, cid: clientId }, sessionTTLInSeconds);
+    if (!saved) throw new Exception('Failed to persist session in cache.', { code: 'AUTH_SESSION_ERROR' });
     return token;
 };
 
@@ -111,5 +112,6 @@ export const validateSession = async (token: string) => {
  * @returns {Promise<void>} A promise that resolves when the session has been deleted.
  */
 export const deleteSession = async (token: string) => {
-    await Cache.del(tokenCacheKey(token));
+    const deleted = await Cache.del(tokenCacheKey(token));
+    if (!deleted) throw new Exception('Failed to delete session from cache.', { code: 'AUTH_SESSION_ERROR' });
 };

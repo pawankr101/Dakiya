@@ -2,6 +2,10 @@ import {
     ApiErrorSchema,
     ApiErrorWithIssuesSchema,
     AudioContentSchema,
+    AuthLoginBodySchema,
+    AuthLogoutResponseSchema,
+    AuthRegisterBodySchema,
+    AuthSessionResponseSchema,
     ChannelMetadataSchema,
     ClientConversationMemberSchema,
     ClientConversationSchema,
@@ -100,7 +104,11 @@ export const SCHEMA_REGISTRY = {
     SyncPullQuerySchema,
     SyncPullResponseSchema,
     SystemHealthSuccessSchema,
-    SystemTimeResponseSchema
+    SystemTimeResponseSchema,
+    AuthRegisterBodySchema,
+    AuthLoginBodySchema,
+    AuthSessionResponseSchema,
+    AuthLogoutResponseSchema
 };
 
 export type SchemaRegistry = typeof SCHEMA_REGISTRY;

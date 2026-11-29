@@ -1,4 +1,5 @@
 
+import { getShortId } from '@dakiya/utils';
 import { Application } from './app';
 import { ENV, HTTP_SERVER } from './config';
 
@@ -20,5 +21,7 @@ function start() {
     setupEnv();
     Application.run({ ...HTTP_SERVER });
 }
+
+console.log(getShortId());
 
 start();

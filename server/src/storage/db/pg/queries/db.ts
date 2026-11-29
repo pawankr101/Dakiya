@@ -499,6 +499,7 @@ const createIndexes = async (connection: Sql) => {
 };
 const createTriggers = async (connection: Sql) => {
     await createImmutableTombstoneTrigger(connection);
+    await createImmutableDeviceStateTrigger(connection);
     await createOwnershipTransferTrigger(connection);
     await createMessageChainTombstoneTrigger(connection);
     await createMessageDeletedForTrigger(connection);
@@ -529,6 +530,36 @@ const createImmutableTombstoneTrigger = async (connection: Sql) => {
                     BEFORE UPDATE ON users
                     FOR EACH ROW
                     EXECUTE FUNCTION prevent_undelete_user();
+                END IF;
+            END $$;
+        `;
+    } catch (error) {
+        throw Exception.from(error as Error, { code: 'DAKIYA_PG_ERROR' });
+    }
+};
+const createImmutableDeviceStateTrigger = async (connection: Sql) => {
+    try {
+        // Step 1: Define the PL/pgSQL function
+        await connection`
+            CREATE OR REPLACE FUNCTION prevent_reactivate_device()
+            RETURNS TRIGGER AS $$
+            BEGIN
+                IF OLD.is_active = FALSE AND NEW.is_active = TRUE THEN
+                    RAISE EXCEPTION 'Immutable Device State Violation: Once a device is deactivated, it cannot be reactivated.';
+                END IF;
+                RETURN NEW;
+            END;
+            $$ LANGUAGE plpgsql;
+        `;
+
+        // Step 2: Attach the trigger to the devices table
+        await connection`
+            DO $$ BEGIN
+                IF NOT EXISTS (SELECT 1 FROM pg_trigger WHERE tgname = 'trg_prevent_device_reactivate') THEN
+                    CREATE TRIGGER trg_prevent_device_reactivate
+                    BEFORE UPDATE OF is_active ON devices
+                    FOR EACH ROW
+                    EXECUTE FUNCTION prevent_reactivate_device();
                 END IF;
             END $$;
         `;

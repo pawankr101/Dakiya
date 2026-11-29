@@ -1,5 +1,6 @@
 import { ApiSchema } from "./api";
 
+export * from "./auth";
 export * from "./sync";
 export * from "./system";
 

@@ -2,22 +2,30 @@ export {
     type ApiError,
     type ApiErrorWithIssues,
     type ApiResponse,
-    Conversation,
-    ConversationMember,
-    Device,
-    Message,
-    MessageExclusion,
-    MessageReaction,
+    type AuthLoginBody,
+    type AuthLogoutResponse,
+    type AuthRegisterBody,
+    type AuthSessionResponse,
+    type Conversation,
+    type ConversationMember,
+    type Device,
+    type Message,
+    type MessageExclusion,
+    type MessageReaction,
     SchemaValidationError,
-    SyncChange,
-    User,
-    UserRelationship,
-    UserSettings
+    type SyncChange,
+    type User,
+    type UserRelationship,
+    type UserSettings
 } from '@dakiya/schemas';
 
 import {
     ApiErrorSchemaValidator,
     ApiErrorWithIssuesSchemaValidator,
+    AuthLoginBodySchemaValidator,
+    AuthLogoutResponseSchemaValidator,
+    AuthRegisterBodySchemaValidator,
+    AuthSessionResponseSchemaValidator,
     ConversationMemberSchemaValidator,
     ConversationSchemaValidator,
     DeviceSchemaValidator,
@@ -54,10 +62,20 @@ const VALIDATORS = {
     // API Schemas
     ApiErrorSchema: ApiErrorSchemaValidator,
     ApiErrorWithIssuesSchema: ApiErrorWithIssuesSchemaValidator,
+
+    // System APIs Schemas
+    SystemHealthSuccessSchema: SystemHealthSuccessSchemaValidator,
+    SystemTimeResponseSchema: SystemTimeResponseSchemaValidator,
+
+    // Sync APIs Schemas
     SyncPullQuerySchema: SyncPullQuerySchemaValidator,
     SyncPullResponseSchema: SyncPullResponseSchemaValidator,
-    SystemHealthSuccessSchema: SystemHealthSuccessSchemaValidator,
-    SystemTimeResponseSchema: SystemTimeResponseSchemaValidator
+
+    // Auth APIs Schemas
+    AuthRegisterBodySchema: AuthRegisterBodySchemaValidator,
+    AuthLoginBodySchema: AuthLoginBodySchemaValidator,
+    AuthSessionResponseSchema: AuthSessionResponseSchemaValidator,
+    AuthLogoutResponseSchema: AuthLogoutResponseSchemaValidator
 } as const;
 
 export type SchemaId = keyof typeof VALIDATORS;

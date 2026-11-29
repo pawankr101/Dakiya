@@ -23,9 +23,11 @@ export interface DApiResponse<D extends DSchema, M extends DSchema = DSchema> ex
 }> {}
 
 export interface DApiQuery<P extends DProperties> extends DSchemaWith$id, DObject<P> {}
+export interface DApiBody<P extends DProperties> extends DSchemaWith$id, DObject<P> {}
 
 export interface ApiSchema {
     query<P extends DProperties>(properties: DNonEmptyObject<P>, options: DObjectOptionsWithId<DTypeOf<DApiQuery<P>>>): DApiQuery<P>;
+    body<P extends DProperties>(properties: DNonEmptyObject<P>, options: DObjectOptionsWithId<DTypeOf<DApiBody<P>>>): DApiBody<P>;
     success<D extends DSchema, M extends DSchema>(dataSchema: D, options: { $id: string; metaSchema?: M; pagination?: boolean; description?: string }): DApiResponse<D, M>;
     error<W extends boolean = false>(options: { $id: string; withValidationIssues?: W; description?: string }): W extends true ? DApiErrorWithIssues : DApiError;
 }
@@ -35,6 +37,10 @@ export const ApiSchema: ApiSchema = /* @__PURE__ */ (() => {
 
     api.query = <P extends DProperties>(properties: DNonEmptyObject<P>, options: DObjectOptionsWithId<DTypeOf<DApiQuery<P>>>) => {
         return DType.Object(properties, options);
+    };
+
+    api.body = <P extends DProperties>(properties: DNonEmptyObject<P>, options: DObjectOptionsWithId<DTypeOf<DApiBody<P>>>) => {
+        return DType.Object(properties, { additionalProperties: false, ...options });
     };
 
     api.success = <D extends DSchema, M extends DSchema>(dataSchema: D, options: { $id: string; metaSchema?: M; pagination?: boolean; description?: string }) => {

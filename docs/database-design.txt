@@ -31,7 +31,7 @@ Database Design Document
         => dp: "String (URL to media storage), nullable"
         => bio: "String, nullable"
 
-        //-- Tombstoning
+        //-- Tomb-stoning
         => is_deleted: "Boolean, default = false"
         => deleted_at: "Timestamp, nullable"
 
@@ -113,7 +113,7 @@ Database Design Document
 
         //-- Security & Connectivity
         => fcm_token: "String, nullable"
-        => is_active: "Boolean, default = true, revocable session flag, true when device is registered and active. once set to false, the device is considered inactive and will not receive notifications or sync data. Can not be toggled once set to false"
+        => is_active: "Boolean, default = true, revocable session flag, true when device is registered and active. once set to false, the device is considered inactive and will not receive notifications or sync data. Can not be toggled to true once set to false"
         => last_active_at: "Timestamp, used for presence/session tracking"
 
         //-- Device-Specific UI/UX Preferences
