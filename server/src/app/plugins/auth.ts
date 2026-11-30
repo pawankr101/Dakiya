@@ -14,7 +14,7 @@ export const extractBearerToken = (authHeader?: string): string | undefined => {
     return authHeader.slice(7).trim() || undefined;
 };
 
-export const Authentication: AppPlugin = fastifyPlugin(async (fastify: AppFastify) => {
+export const DakiyaAuth: AppPlugin = fastifyPlugin(async (fastify: AppFastify) => {
     fastify.decorateRequest("session", null as unknown as Session);
 
     fastify.addHook("onRequest", async (request) => {
