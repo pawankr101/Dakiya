@@ -100,7 +100,8 @@ export interface RouteSchema {
 
     /** SchemaId for request headers */
     headers?: SchemaId;
-
+    /** Marks the endpoint as requiring Bearer JWT authentication in Swagger */
+    auth?: boolean;
     /** SchemaId for request body, query parameters, and path parameters */
     request?: {
         body?: SchemaId;
@@ -176,7 +177,7 @@ export const Schemas: Schemas = /* @__PURE__ */ (() => {
         schema.tags = def.tags;
         schema.summary = def.summary;
         if (def.description) schema.description = def.description;
-
+        if (def.auth) schema.security = [{ bearerAuth: [] }];
         if (def.headers) schema.headers = Schemas.ref(def.headers);
 
         const { body, query, params } = def.request || {};

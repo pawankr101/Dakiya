@@ -34,6 +34,7 @@ export const LogoutSchema: FastifySchema = Schemas.route({
     tags: TAGS,
     summary: 'Logout user',
     description: 'Invalidates the current session token and deactivates the associated device.',
+    auth: true,
     response: {
         200: 'AuthLogoutResponseSchema',
         401: 'ApiErrorSchema'

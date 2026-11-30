@@ -6,7 +6,7 @@ import { Jwt } from "./jwt";
 
 const { cacheKeyPrefix, sessionTTLInSeconds, passwordHashing: { saltLength, keyLength } } = AUTH;
 
-interface Session {
+export interface Session {
     uid: string;
     cid: string;
 }

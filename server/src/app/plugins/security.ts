@@ -3,7 +3,7 @@ import helmet from "@fastify/helmet";
 import { fastifyPlugin } from "fastify-plugin";
 import type { AppFastify, AppPlugin } from "../types";
 
-export const GlobalSecurityPlugin: AppPlugin = fastifyPlugin(async (fastify: AppFastify) => {
+export const GlobalSecurity: AppPlugin = fastifyPlugin(async (fastify: AppFastify) => {
     // 1. Registering Helmet (Security Headers)
     await fastify.register(helmet, {
         global: true,

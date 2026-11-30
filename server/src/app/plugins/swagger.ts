@@ -20,7 +20,17 @@ export const DakiyaSwagger: AppPlugin = fastifyPlugin(async (fastify: AppFastify
                 { name: 'Synchronization', description: 'Synchronization endpoints for real-time updates and data consistency' },
                 { name: 'Authentication', description: 'Authentication related endpoints for user login, registration, and logout' }
             ],
-            servers: [{ url: HTTP_SERVER.rootRoutePrefix }]
+            servers: [{ url: HTTP_SERVER.rootRoutePrefix }],
+            components: {
+                securitySchemes: {
+                    bearerAuth: {
+                        type: 'http',
+                        scheme: 'bearer',
+                        bearerFormat: 'JWT',
+                        description: 'Paste the JWT token returned by `/auth/login` or `/auth/register`.'
+                    }
+                }
+            }
         }
     });
 
