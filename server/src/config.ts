@@ -78,7 +78,7 @@ export const NATS = {
 
 export const CACHE = {
     database: process.env.DAKIYA_CACHE_DATABASE,
-    maxTTL: 24 * 60 * 60 // 24 hours in seconds
+    maxTTL: 15 * 24 * 60 * 60 // 15 days in seconds
 }
 
 export const HLC = {

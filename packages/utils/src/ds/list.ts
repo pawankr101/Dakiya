@@ -255,6 +255,7 @@ export class ArrayList<T> implements List<T> {
     constructor(source: T[]);
     constructor(input?: number | T[]) {
         if (Number.isInteger(input)) {
+            if(input as number < 0) throw new Error('Initial capacity must be a non-negative integer');
             this.#capacity = input as number;
             this.#data = this.#createDataArray(this.#capacity);
             this.#size = 0;
@@ -278,14 +279,14 @@ export class ArrayList<T> implements List<T> {
         return new Array(capacity).fill(undefined) as DataArray<T>;
     }
 
-    #inceaseCapacity(delta: number): void {
+    #increaseCapacity(delta: number): void {
         const size = this.#size;
+        let capacity = this.#capacity <= 1 ? 2 : this.#capacity;
+        const targetSize = size + delta;
 
-        // capacity calculation
-        let capacity = this.#capacity, targetSize = size + delta;
-        do {
+        while (targetSize >= capacity) {
             capacity *= 2;
-        } while (targetSize >= capacity);
+        }
 
         // data migration
         const newData = new Array(capacity) as DataArray<T>, data = this.#data;
@@ -354,7 +355,7 @@ export class ArrayList<T> implements List<T> {
     add(...item: T[]): void {
         const iLen = item.length, size = this.#size;
         if (this.#needToIncrease(size + iLen, this.#capacity)) {
-            this.#inceaseCapacity(iLen);
+            this.#increaseCapacity(iLen);
         }
         let i = 0;
         while (i < iLen) {
@@ -367,7 +368,7 @@ export class ArrayList<T> implements List<T> {
     addOne(item: T): T {
         const size = this.#size;
         if (this.#needToIncrease(size + 1, this.#capacity)) {
-            this.#inceaseCapacity(1);
+            this.#increaseCapacity(1);
         }
         this.#data[size] = item;
         this.#size = size + 1;
@@ -380,7 +381,7 @@ export class ArrayList<T> implements List<T> {
 
         const iLen = item.length;
         if (this.#needToIncrease(size + iLen, this.#capacity)) {
-            this.#inceaseCapacity(iLen);
+            this.#increaseCapacity(iLen);
         }
         const data = this.#data;
         if (index < size) data.copyWithin(index + iLen, index, size);
@@ -397,7 +398,7 @@ export class ArrayList<T> implements List<T> {
         const size = this.#size;
         if (index < 0 || index > size) throw new Error('Index out of bounds');
         if (this.#needToIncrease(size + 1, this.#capacity)) {
-            this.#inceaseCapacity(1);
+            this.#increaseCapacity(1);
         }
         const data = this.#data;
         if (index < size) data.copyWithin(index + 1, index, size);

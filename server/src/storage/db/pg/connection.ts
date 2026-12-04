@@ -56,8 +56,8 @@ export const PG: PG = (() => {
                 transform: {
                     ...postgres.camel,
                     value: {
-                        from: (value) => (value === null ? undefined : value),
-                    },
+                        from: (value) => (value === null ? undefined : value)
+                    }
                 },
                 onnotice: () => { }, // Disable notice messages from PostgreSQL
                 types: {

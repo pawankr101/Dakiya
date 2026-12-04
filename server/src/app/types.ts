@@ -1,6 +1,6 @@
 import type { ObjectOf } from "@dakiya/utils";
-import type { HTTP_SERVER } from "config";
 import type { FastifyInstance, FastifyPluginAsync, RawReplyDefaultExpression, RequestGenericInterface, RouteHandlerMethod } from "fastify";
+import type { HTTP_SERVER } from "../config";
 import type { Request, Server } from "../servers/http-server";
 import type { ApiResponse } from "./response";
 

@@ -1,5 +1,5 @@
 import { fastifyPlugin } from "fastify-plugin";
-import { type Session, validateSession } from "../../services";
+import { extractBearerToken, type Session, validateSession } from "../../services";
 import { ApiException } from "../exception";
 import type { AppFastify, AppPlugin } from "../types";
 
@@ -8,11 +8,6 @@ declare module "fastify" {
         session: Session;
     }
 }
-
-export const extractBearerToken = (authHeader?: string): string | undefined => {
-    if (!authHeader?.startsWith("Bearer ")) return undefined;
-    return authHeader.slice(7).trim() || undefined;
-};
 
 export const DakiyaAuth: AppPlugin = fastifyPlugin(async (fastify: AppFastify) => {
     fastify.decorateRequest("session", null as unknown as Session);

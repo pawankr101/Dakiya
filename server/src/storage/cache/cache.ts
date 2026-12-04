@@ -5,6 +5,26 @@ import type { NatsConnection } from "@nats-io/transport-node";
 import { CACHE } from "../../config";
 import type { Nats } from "../../services";
 
+export interface CacheSetOptions {
+    /**
+     * The maximum age of the value in seconds.
+     * @description Maximum age (maxAge) determines how long the value will be stored in the cache before it is considered expired and eligible for removal. The behavior of maxAge is as follows:
+     * * If set to 0, the value will be expired after Cache.maxTTL seconds (default behavior).
+     * * If set to a value greater than 0, the value will be expired after the specified number of seconds.
+     * * If set to a value greater than Cache.maxTTL, the value will be expired after Cache.maxTTL seconds.
+     * * The maxAge is capped to CACHE.maxTTL to prevent excessive memory usage and ensure that the cache does not grow indefinitely.
+     * @default 0
+     */
+    maxAge?: number;
+    /**
+     * Indicates whether the key's TTL should be refreshed on access.
+     * @description The autoRefresh feature is implemented by re-setting the key with the same value and maxAge when it is accessed after half of its TTL has elapsed.
+     * This means that the key's value will remain unchanged, but its expiration time will be extended.
+     * @default false
+     */
+    autoRefresh?: boolean;
+}
+
 export interface Cache {
 
     /**
@@ -25,10 +45,10 @@ export interface Cache {
     * Sets a value in the cache.
     * @param key The key to set.
     * @param value The value to set.
-    * @param maxAge The maximum age of the value in seconds.
+    * @param options Optional settings for the cache entry, including maxAge and autoRefresh.
     * @returns A promise resolving to true if the value was set successfully, or false otherwise.
     */
-    set(key: string, value: string, maxAge?: number): Promise<boolean>;
+    set(key: string, value: string, options?: CacheSetOptions): Promise<boolean>;
 
     /**
     * Retrieves a value from the cache and parses it as JSON.
@@ -42,11 +62,11 @@ export interface Cache {
     * Sets a value in the cache after serializing it to JSON.
     * @param key The key to set.
     * @param value The value to set.
-    * @param maxAge The maximum age of the value in seconds.
+    * @param options Optional settings for the cache entry, including maxAge and autoRefresh.
     * @returns A promise resolving to true if the value was set successfully, or false otherwise.
     * @note Use {@link set} if you want to set a raw string value instead of serializing it to JSON.
     */
-    setData<T>(key: string, value: T, maxAge?: number): Promise<boolean>;
+    setData<T>(key: string, value: T, options?: CacheSetOptions): Promise<boolean>;
 
     /**
     * Checks if a key exists in the cache.
@@ -78,20 +98,54 @@ const createStore = (nc: NatsConnection) => {
     });
 };
 
+const hasKey = async (store: KV, key: string): Promise<boolean> => {
+    try {
+        const entry = await store.get(key);
+        if (!entry || entry.operation === 'DEL' || entry.operation === 'PURGE') return false;
+
+        const [e] = entry.json<[e: number]>();
+        if (e > 0 && (Date.now() - entry.created.getTime()) > (e * 1000)) {
+            store.delete(entry.key).catch((err: Error) => {
+                console.error(Exception.from(err, { code: 'DAKIYA_CACHE_ERROR' }));
+            });
+            return false;
+        }
+        return true;
+    } catch (error) {
+        console.error(Exception.from(error as Error, { code: 'DAKIYA_CACHE_ERROR' }));
+        return false;
+    }
+};
+
 const getKey = async <T=string>(store: KV, key: string) => {
     try {
         const entry = await store.get(key);
         if (!entry || entry.operation === 'DEL' || entry.operation === 'PURGE') return null;
 
-         //wrapped payloads: [ e: number, v: T ] where e is maxAge in seconds. We need to handle TTL expiry manually since NATS KV doesn't support per-key TTL
-        const [e, v] = entry.json<[e: number, v: T]>();
+         // wrapped payloads: [e: number, v: T, r?: 1] where e is maxAge in seconds. We need to handle TTL expiry manually since NATS KV doesn't support per-key TTL
+         // r is optional and indicates whether the key should be auto-refreshed on access. If r is present, we will refresh the key's TTL by re-setting it with the same value and maxAge.
+        const [e, v, r] = entry.json<[e: number, v: T, r?: 1]>();
+        const elapsedMs = Date.now() - entry.created.getTime();
+        const ttlMs = e * 1000;
 
-        if(e>0 && (Date.now() - entry.created.getTime()) > (e * 1000)) {  // e == 0 means no expiry
-            store.delete(entry.key).catch((err: Error) => {
-                console.error(Exception.from(err, { code: 'DAKIYA_CACHE_ERROR' }));
-            });
-            return null;
+        if(e>0) {
+            if(elapsedMs > ttlMs) {
+                // The key has expired, so we will delete it from the cache and return null.
+                store.delete(entry.key).catch((err: Error) => {
+                    console.error(Exception.from(err, { code: 'DAKIYA_CACHE_ERROR' }));
+                });
+                return null;
+            }
+            if(r === 1 && elapsedMs > ttlMs / 2) {
+                // Refresh the key's TTL by re-setting it with the same value and maxAge
+                store.update(entry.key, JSON.stringify([e, v, 1]), entry.revision).catch((err: { api_error?: { err_code?: number | string } }) => {
+                    const ec = err?.api_error?.err_code
+                    if (ec && (ec === 10071 || ec === '10071')) return; // benign concurrent update/delete
+                    console.error(Exception.from(err as Error, { code: 'DAKIYA_CACHE_ERROR' }));
+                });
+            }
         }
+
         return v ?? null;
     } catch (error) {
         console.error(Exception.from(error as Error, { code: 'DAKIYA_CACHE_ERROR' }));
@@ -99,10 +153,11 @@ const getKey = async <T=string>(store: KV, key: string) => {
     }
 };
 
-const setKey = async <T=string>(store: KV, key: string, value: T, maxAge: number) => {
+const setKey = async <T=string>(store: KV, key: string, value: T, maxAge: number, autoRefresh: boolean) => {
     try {
         const e = maxAge <= 0 ? CACHE.maxTTL : Math.min(maxAge, CACHE.maxTTL); // enforce max TTL limit
-        await store.put(key, JSON.stringify([e, value])); // wrapping value with its maxAge to handle TTL expiry manually since NATS KV doesn't support per-key TTL
+        const payload = autoRefresh ? [e, value, 1] : [e, value]; // wrapping value with its maxAge to handle TTL expiry manually since NATS KV doesn't support per-key TTL
+        await store.put(key, JSON.stringify(payload));
         return true;
     } catch (error) {
         console.error(Exception.from(error as Error, { code: 'DAKIYA_CACHE_ERROR' }));
@@ -140,6 +195,7 @@ export const Cache: Cache = (() => {
         let initPromise: Promise<void> | undefined;
         return (n: Nats) => {
             if(!initPromise) {
+                if (kvStore && nats.isConnected()) return Promise.resolve();
                 initPromise = buildStore(n).finally(() => {
                     initPromise = undefined;
                 });
@@ -153,10 +209,12 @@ export const Cache: Cache = (() => {
         throw new Exception('NATS Disconnected or KV store is not established', { code: 'DAKIYA_CACHE_ERROR' });
     }
 
-    Cache.set = async (key: string, value: string, maxAge: number = 0) => {
+    Cache.set = async (key: string, value: string, options?: CacheSetOptions) => {
         if(kvStore && nats.isConnected()) {
-            if (Guards.isString(key) && Guards.isString(value) && Guards.isNumber(maxAge) && maxAge >= 0) return setKey(kvStore, key, value, maxAge);
-            throw new Exception('Invalid key, value, or maxAge. Key and value must be strings, and maxAge(if provided) must be a non-negative number.', { code: 'DAKIYA_CACHE_ERROR' });
+            if(!Guards.isString(key) || !Guards.isString(value)) throw new Exception('Invalid key or value. Key and value must be strings.', { code: 'DAKIYA_CACHE_ERROR' });
+            const { maxAge = 0, autoRefresh = false } = options ?? {};
+            if(!Guards.isNumber(maxAge) || (maxAge < 0)) throw new Exception('Invalid maxAge. maxAge must be a non-negative number.', { code: 'DAKIYA_CACHE_ERROR' });
+            return setKey(kvStore, key, value, maxAge, autoRefresh);
         }
         throw new Exception('NATS Disconnected or KV store is not established', { code: 'DAKIYA_CACHE_ERROR' });
     }
@@ -166,21 +224,29 @@ export const Cache: Cache = (() => {
         throw new Exception('NATS Disconnected or KV store is not established', { code: 'DAKIYA_CACHE_ERROR' });
     }
 
-    Cache.setData = async <T=unknown>(key: string, value: T, maxAge: number = 0) => {
+    Cache.setData = async <T=unknown>(key: string, value: T, options?: CacheSetOptions) => {
         if(kvStore && nats.isConnected()) {
-            if (Guards.isString(key) && Guards.isDefinedAndNotNull(value) && Guards.isNumber(maxAge) && maxAge >= 0) return setKey(kvStore, key, value, maxAge);
-            throw new Exception('Invalid key, value, or maxAge. Key must be a string, value cannot be null or undefined, and maxAge(if provided) must be a non-negative number.', { code: 'DAKIYA_CACHE_ERROR' });
+            if(!Guards.isString(key) || Guards.isUndefinedOrNull(value)) throw new Exception('Invalid key or value. Key must be a string and value cannot be null or undefined.', { code: 'DAKIYA_CACHE_ERROR' });
+            const { maxAge = 0, autoRefresh = false } = options ?? {};
+            if(!Guards.isNumber(maxAge) || (maxAge < 0)) throw new Exception('Invalid maxAge. maxAge must be a non-negative number.', { code: 'DAKIYA_CACHE_ERROR' });
+            return setKey(kvStore, key, value, maxAge, autoRefresh);
         }
         throw new Exception('NATS Disconnected or KV store is not established', { code: 'DAKIYA_CACHE_ERROR' });
     }
 
     Cache.exists = async (key: string) => {
-        const val = await Cache.get(key);
-        return val !== null;
+        if(kvStore && nats.isConnected()) {
+            if(!Guards.isString(key)) return false;
+            return hasKey(kvStore, key);
+        }
+        throw new Exception('NATS Disconnected or KV store is not established', { code: 'DAKIYA_CACHE_ERROR' });
     }
 
     Cache.del = async (key: string) => {
-        if (kvStore && nats.isConnected()) return deleteKey(kvStore, key);
+        if (kvStore && nats.isConnected()) {
+            if(!Guards.isString(key)) throw new Exception('Invalid key. Key must be a string.', { code: 'DAKIYA_CACHE_ERROR' });
+            return deleteKey(kvStore, key);
+        }
         throw new Exception('NATS Disconnected or KV store is not established', { code: 'DAKIYA_CACHE_ERROR' });
     }
 

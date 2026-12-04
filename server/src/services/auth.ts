@@ -12,6 +12,17 @@ export interface Session {
 }
 
 /**
+ * #### Extracts Bearer Token
+ * Extracts the JWT token from the Authorization header.
+ * @param {string} authHeader - The Authorization header value.
+ * @returns {string | undefined} The extracted token or undefined if not found.
+ */
+export const extractBearerToken = (authHeader?: string): string | undefined => {
+    if (!authHeader?.startsWith("Bearer ")) return undefined;
+    return authHeader.slice(7).trim() || undefined;
+};
+
+/**
  * #### Creates Password Hash
  * Generates a secure hash for the provided password using a random salt and the scrypt algorithm.
  * The resulting hash is stored in the format "salt:hash" for later verification.
@@ -71,7 +82,7 @@ const tokenCacheKey = (token: string): string => {
  */
 export const createSession = async (userId: string, clientId: string) => {
     const token = await Jwt.generateToken({ uid: userId, cid: clientId, iat: Hlc.now() });
-    const saved = await Cache.setData<Session>(tokenCacheKey(token), { uid: userId, cid: clientId }, sessionTTLInSeconds);
+    const saved = await Cache.setData<Session>(tokenCacheKey(token), { uid: userId, cid: clientId }, { maxAge: sessionTTLInSeconds, autoRefresh: true });
     if (!saved) throw new Exception('Failed to persist session in cache.', { code: 'AUTH_SESSION_ERROR' });
     return token;
 };

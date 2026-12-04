@@ -100,7 +100,7 @@ export const findUserByIdentifierQuery = async (identifier: string): Promise<Use
     return user ?? null;
 };
 
-export const createDeviceQuery = async (input: CreateDeviceInput): Promise<Device> => {
+export const createDeviceQuery = async (input: CreateDeviceInput): Promise<Device | undefined> => {
     const hlc = Hlc.generate().toString();
 
     const [device] = await PG.sql<Device[]>`
@@ -122,6 +122,18 @@ export const createDeviceQuery = async (input: CreateDeviceInput): Promise<Devic
             CURRENT_TIMESTAMP,
             ${hlc}
         )
+        ON CONFLICT (client_id) DO UPDATE
+        SET
+            device_name = EXCLUDED.device_name,
+            os_name = EXCLUDED.os_name,
+            app_version = EXCLUDED.app_version,
+            user_agent = EXCLUDED.user_agent,
+            ip_address = EXCLUDED.ip_address,
+            fcm_token = EXCLUDED.fcm_token,
+            last_active_at = CURRENT_TIMESTAMP,
+            updated_at = CURRENT_TIMESTAMP,
+            hlc = EXCLUDED.hlc
+        WHERE devices.user_id = EXCLUDED.user_id AND devices.is_active = TRUE
         RETURNING *
     `;
 

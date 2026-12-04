@@ -1,5 +1,5 @@
 import type { AuthLoginBody, AuthRegisterBody, AuthSessionResponse } from "../../../schemas";
-import { createPasswordHash, createSession, deleteSession, validateSession, verifyPassword } from "../../../services";
+import { createPasswordHash, createSession, deleteSession, verifyPassword } from "../../../services";
 import { createDevice, createUserWithDevice, deactivateDevice, findUserByIdentifier } from "../../../storage/db/repositories";
 import { ApiException } from "../../exception";
 import type { RequestMeta } from "./auth.type";
@@ -78,24 +78,9 @@ export const loginUser = async (payload: AuthLoginBody, meta: RequestMeta): Prom
     }
 };
 
-export const logoutUser = async (token?: string): Promise<void> => {
-    if (!token) {
-        throw new ApiException('Authorization token is required.', {
-            code: 'AUTH_UNAUTHORIZED',
-            httpCode: 401
-        });
-    }
-
-    const session = await validateSession(token);
-    if (!session) {
-        throw new ApiException('Invalid or expired session.', {
-            code: 'AUTH_UNAUTHORIZED',
-            httpCode: 401
-        });
-    }
-
+export const logoutUser = async (token: string, userId: string, clientId: string): Promise<void> => {
     await Promise.all([
         deleteSession(token),
-        deactivateDevice(session.uid, session.cid)
+        deactivateDevice(userId, clientId)
     ]);
 };

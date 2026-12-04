@@ -8,14 +8,22 @@ const ServiceStatusSchema = DType.Object({
     ])
 });
 
+const HealthServicesSchema = DType.Object({
+    postgres: ServiceStatusSchema,
+    nats: ServiceStatusSchema
+});
+
 export const SystemHealthSuccessSchema = ApiSchema.success(DType.Object({
     healthy: DType.Literal(true),
     timestamp: DType.Epoch(),
-    services: DType.Object({
-        postgres: ServiceStatusSchema,
-        nats: ServiceStatusSchema
-    })
+    services: HealthServicesSchema
 }), { $id: 'SystemHealthSuccessSchema', description: 'System Health Check Success Response Schema' });
+
+export const SystemHealthFailureSchema = ApiSchema.success(DType.Object({
+    healthy: DType.Literal(false),
+    timestamp: DType.Epoch(),
+    services: HealthServicesSchema
+}), { $id: 'SystemHealthFailureSchema', description: 'System Health Check Failure Response Schema' });
 
 export const SystemTimeResponseSchema = ApiSchema.success(DType.Object({
     timestamp: DType.Epoch()

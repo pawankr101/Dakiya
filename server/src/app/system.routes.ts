@@ -12,20 +12,24 @@ const HealthSchema: FastifySchema = Schemas.route({
     description: 'Verifies HTTP server Liveliness and active connections to Database and Cache.',
     response: {
         200: 'SystemHealthSuccessSchema',
+        503: 'SystemHealthFailureSchema'
     }
 });
 
 const healthHandler = async () => {
-    await Promise.all([
+    const [pgOk, natsOk] = await Promise.all([
         PG.ping(),
         Nats.ping()
     ]);
-    return new ApiResponse(200, {
-        healthy: true,
+
+    const healthy = pgOk && natsOk;
+
+    return new ApiResponse(healthy ? 200 : 503, {
+        healthy,
         timestamp: Chrono.now(),
         services: {
-            postgres: { status: 'connected' },
-            nats: { status: 'connected' }
+            postgres: { status: pgOk ? 'connected' : 'disconnected' },
+            nats: { status: natsOk ? 'connected' : 'disconnected' }
         }
     });
 };

@@ -288,7 +288,7 @@ const createConversationsTable = async (connection: Sql) => {
                 -- Conversation level message pinning
                 pinned_message_root_id UUID,
 
-                -- Tombstoning (For dropping/archiving whole groups)
+                -- Tomb-stoning (For dropping/archiving whole groups)
                 is_deleted BOOLEAN DEFAULT FALSE,
                 deleted_at TIMESTAMPTZ,
 
@@ -440,7 +440,7 @@ const createMessageReactionsTable = async (connection: Sql) => {
 
                 reaction TEXT NOT NULL,
 
-                -- Tombstoning for when a user removes their reaction
+                -- Tomb-stoning for when a user removes their reaction
                 is_deleted BOOLEAN DEFAULT FALSE,
                 deleted_at TIMESTAMPTZ,
 

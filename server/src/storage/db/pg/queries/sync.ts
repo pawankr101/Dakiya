@@ -47,18 +47,19 @@ export const pullSyncQuery = async (userId: string, lastHlc?: string): Promise<P
                 message_reactions
             ] = await Promise.all([
                 tx<User[]>`
-                    SELECT u.* FROM users u
+                    SELECT u.id, u.username, u.mobile, u.email, u.name, u.dob, u.gender, u.country, u.is_verified, u.dp, u.bio, u.is_deleted, u.deleted_at, u.created_at, u.updated_at, u.hlc
+                    FROM users u
                     WHERE u.is_deleted = false
-                      AND (
-                          u.id = ${userId}
-                          OR EXISTS (SELECT 1 FROM user_relationships ur WHERE ur.owner_id = ${userId} AND ur.user_id = u.id)
-                          OR EXISTS (
-                              SELECT 1 FROM conversation_members cm_peer
-                              JOIN conversation_members cm_me ON cm_peer.conversation_id = cm_me.conversation_id
-                              WHERE cm_peer.user_id = u.id AND cm_peer.is_active = true
-                                AND cm_me.user_id = ${userId} AND cm_me.is_active = true
-                          )
-                      )
+                        AND (
+                            u.id = ${userId}
+                            OR EXISTS (SELECT 1 FROM user_relationships ur WHERE ur.owner_id = ${userId} AND ur.user_id = u.id)
+                            OR EXISTS (
+                                SELECT 1 FROM conversation_members cm_peer
+                                JOIN conversation_members cm_me ON cm_peer.conversation_id = cm_me.conversation_id
+                                WHERE cm_peer.user_id = u.id AND cm_peer.is_active = true
+                                    AND cm_me.user_id = ${userId} AND cm_me.is_active = true
+                            )
+                        )
                 `,
                 tx<UserRelationship[]>`
                     SELECT * FROM user_relationships WHERE owner_id = ${userId}
@@ -66,44 +67,44 @@ export const pullSyncQuery = async (userId: string, lastHlc?: string): Promise<P
                 tx<Conversation[]>`
                     SELECT c.* FROM conversations c
                     WHERE c.is_deleted = false
-                      AND EXISTS (
-                          SELECT 1 FROM conversation_members cm
-                          WHERE cm.conversation_id = c.id AND cm.user_id = ${userId} AND cm.is_active = true
-                      )
+                        AND EXISTS (
+                            SELECT 1 FROM conversation_members cm
+                            WHERE cm.conversation_id = c.id AND cm.user_id = ${userId} AND cm.is_active = true
+                        )
                 `,
                 tx<ConversationMember[]>`
                     SELECT cm.* FROM conversation_members cm
                     WHERE cm.is_active = true
-                      AND EXISTS (
-                          SELECT 1 FROM conversation_members my_cm
-                          WHERE my_cm.conversation_id = cm.conversation_id AND my_cm.user_id = ${userId} AND my_cm.is_active = true
-                      )
+                        AND EXISTS (
+                            SELECT 1 FROM conversation_members my_cm
+                            WHERE my_cm.conversation_id = cm.conversation_id AND my_cm.user_id = ${userId} AND my_cm.is_active = true
+                        )
                 `,
                 tx<Message[]>`
                     SELECT m.* FROM messages m
                     WHERE m.hlc >= ${boundaryHlc}
-                      AND NOT EXISTS (
-                          SELECT 1 FROM message_exclusions me
-                          WHERE me.message_root_id = m.root_id AND me.deleted_for = ${userId}
-                      )
-                      AND EXISTS (
-                          SELECT 1 FROM conversation_members cm
-                          WHERE cm.conversation_id = m.conversation_id AND cm.user_id = ${userId} AND cm.is_active = true
-                      )
+                        AND NOT EXISTS (
+                            SELECT 1 FROM message_exclusions me
+                            WHERE me.message_root_id = m.root_id AND me.deleted_for = ${userId}
+                        )
+                        AND EXISTS (
+                            SELECT 1 FROM conversation_members cm
+                            WHERE cm.conversation_id = m.conversation_id AND cm.user_id = ${userId} AND cm.is_active = true
+                        )
                 `,
                 tx<MessageReaction[]>`
                     SELECT mr.* FROM message_reactions mr
                     JOIN messages m ON mr.message_id = m.id
                     WHERE mr.is_deleted = false
-                      AND mr.hlc >= ${boundaryHlc}
-                      AND NOT EXISTS (
-                          SELECT 1 FROM message_exclusions me
-                          WHERE me.message_root_id = mr.message_root_id AND me.deleted_for = ${userId}
-                      )
-                      AND EXISTS (
-                          SELECT 1 FROM conversation_members cm
-                          WHERE cm.conversation_id = m.conversation_id AND cm.user_id = ${userId} AND cm.is_active = true
-                      )
+                        AND mr.hlc >= ${boundaryHlc}
+                        AND NOT EXISTS (
+                            SELECT 1 FROM message_exclusions me
+                            WHERE me.message_root_id = mr.message_root_id AND me.deleted_for = ${userId}
+                        )
+                        AND EXISTS (
+                            SELECT 1 FROM conversation_members cm
+                            WHERE cm.conversation_id = m.conversation_id AND cm.user_id = ${userId} AND cm.is_active = true
+                        )
                 `
             ]);
 
@@ -136,19 +137,20 @@ export const pullSyncQuery = async (userId: string, lastHlc?: string): Promise<P
             excludedReactions
         ] = await Promise.all([
             tx<User[]>`
-                SELECT u.* FROM users u
+                SELECT u.id, u.username, u.mobile, u.email, u.name, u.dob, u.gender, u.country, u.is_verified, u.dp, u.bio, u.is_deleted, u.deleted_at, u.created_at, u.updated_at, u.hlc
+                FROM users u
                 WHERE u.hlc > ${lastHlc}
-                  AND (
-                      u.id = ${userId}
-                      OR EXISTS (SELECT 1 FROM user_relationships ur WHERE ur.owner_id = ${userId} AND ur.user_id = u.id)
-                      OR EXISTS (
-                          SELECT 1 FROM conversation_members cm_peer
-                          JOIN conversation_members cm_me ON cm_peer.conversation_id = cm_me.conversation_id
-                          WHERE cm_peer.user_id = u.id
-                            AND cm_me.user_id = ${userId}
-                            AND cm_me.is_active = true
-                      )
-                  )
+                    AND (
+                        u.id = ${userId}
+                        OR EXISTS (SELECT 1 FROM user_relationships ur WHERE ur.owner_id = ${userId} AND ur.user_id = u.id)
+                        OR EXISTS (
+                            SELECT 1 FROM conversation_members cm_peer
+                            JOIN conversation_members cm_me ON cm_peer.conversation_id = cm_me.conversation_id
+                            WHERE cm_peer.user_id = u.id
+                                AND cm_me.user_id = ${userId}
+                                AND cm_me.is_active = true
+                        )
+                    )
             `,
             tx<UserRelationship[]>`
                 SELECT * FROM user_relationships
@@ -157,51 +159,51 @@ export const pullSyncQuery = async (userId: string, lastHlc?: string): Promise<P
             tx<Conversation[]>`
                 SELECT c.* FROM conversations c
                 WHERE c.hlc > ${lastHlc}
-                  AND EXISTS (
-                      SELECT 1 FROM conversation_members cm
-                      WHERE cm.conversation_id = c.id
-                        AND cm.user_id = ${userId}
-                        AND (cm.is_active = true OR c.hlc <= cm.hlc)
-                  )
+                    AND EXISTS (
+                        SELECT 1 FROM conversation_members cm
+                        WHERE cm.conversation_id = c.id
+                            AND cm.user_id = ${userId}
+                            AND (cm.is_active = true OR c.hlc <= cm.hlc)
+                    )
             `,
             tx<ConversationMember[]>`
                 SELECT cm.* FROM conversation_members cm
                 WHERE cm.hlc > ${lastHlc}
-                  AND EXISTS (
-                      SELECT 1 FROM conversation_members my_cm
-                      WHERE my_cm.conversation_id = cm.conversation_id
-                        AND my_cm.user_id = ${userId}
-                        AND (my_cm.is_active = true OR cm.hlc <= my_cm.hlc)
-                  )
+                    AND EXISTS (
+                        SELECT 1 FROM conversation_members my_cm
+                        WHERE my_cm.conversation_id = cm.conversation_id
+                            AND my_cm.user_id = ${userId}
+                            AND (my_cm.is_active = true OR cm.hlc <= my_cm.hlc)
+                    )
             `,
             tx<Message[]>`
                 SELECT m.* FROM messages m
                 WHERE m.hlc > ${lastHlc}
-                  AND NOT EXISTS (
-                      SELECT 1 FROM message_exclusions me
-                      WHERE me.message_root_id = m.root_id AND me.deleted_for = ${userId}
-                  )
-                  AND EXISTS (
-                      SELECT 1 FROM conversation_members cm
-                      WHERE cm.conversation_id = m.conversation_id
-                        AND cm.user_id = ${userId}
-                        AND (cm.is_active = true OR m.hlc <= cm.hlc)
-                  )
+                    AND NOT EXISTS (
+                        SELECT 1 FROM message_exclusions me
+                        WHERE me.message_root_id = m.root_id AND me.deleted_for = ${userId}
+                    )
+                    AND EXISTS (
+                        SELECT 1 FROM conversation_members cm
+                        WHERE cm.conversation_id = m.conversation_id
+                            AND cm.user_id = ${userId}
+                            AND (cm.is_active = true OR m.hlc <= cm.hlc)
+                    )
             `,
             tx<MessageReaction[]>`
                 SELECT mr.* FROM message_reactions mr
                 JOIN messages m ON mr.message_id = m.id
                 WHERE mr.hlc > ${lastHlc}
-                  AND NOT EXISTS (
-                      SELECT 1 FROM message_exclusions me
-                      WHERE me.message_root_id = mr.message_root_id AND me.deleted_for = ${userId}
-                  )
-                  AND EXISTS (
-                      SELECT 1 FROM conversation_members cm
-                      WHERE cm.conversation_id = m.conversation_id
-                        AND cm.user_id = ${userId}
-                        AND (cm.is_active = true OR mr.hlc <= cm.hlc)
-                  )
+                    AND NOT EXISTS (
+                        SELECT 1 FROM message_exclusions me
+                        WHERE me.message_root_id = mr.message_root_id AND me.deleted_for = ${userId}
+                    )
+                    AND EXISTS (
+                        SELECT 1 FROM conversation_members cm
+                        WHERE cm.conversation_id = m.conversation_id
+                            AND cm.user_id = ${userId}
+                            AND (cm.is_active = true OR mr.hlc <= cm.hlc)
+                    )
             `,
             tx<{ id: string }[]>`
                 SELECT m.id FROM messages m

@@ -36,6 +36,7 @@ import {
     type SchemaRegistry,
     SyncPullQuerySchemaValidator,
     SyncPullResponseSchemaValidator,
+    SystemHealthFailureSchemaValidator,
     SystemHealthSuccessSchemaValidator,
     SystemTimeResponseSchemaValidator,
     UserRelationshipSchemaValidator,
@@ -65,6 +66,7 @@ const VALIDATORS = {
 
     // System APIs Schemas
     SystemHealthSuccessSchema: SystemHealthSuccessSchemaValidator,
+    SystemHealthFailureSchema: SystemHealthFailureSchemaValidator,
     SystemTimeResponseSchema: SystemTimeResponseSchemaValidator,
 
     // Sync APIs Schemas
