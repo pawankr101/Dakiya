@@ -13,13 +13,25 @@ export class Hlc {
     /** Reserved Client ID for lower bounds HLCs */
     static readonly #reservedClientId: string = "000000000000000";
 
+    /** Strict format: `<9 ts>-<4 counter>-<15 clientId>`, all lowercase base-36 */
+    static readonly #hlcRegex: RegExp = /^[0-9a-z]{9}-[0-9a-z]{4}-[0-9a-z]{15}$/;
+
+    /** Valid client ID format */
+    static readonly #clientIdRegex: RegExp = /^[0-9a-z]{15}$/;
+
+    /** Maximum value for a 9-character base-36 string ('zzzzzzzzz') */
+    static readonly #maxTimestamp: number = 36 ** 9 - 1;
+
+    /** Maximum value for a 4-character base-36 string ('zzzz' = 1,679,615) */
+    static readonly #maxCounter: number = 36 ** 4 - 1;
+
     /** Current Client ID for HLC Generation */
     static #currentClientId: string | undefined;
 
     /** Timestamp Offset for HLC Generation */
     static #timestampOffset: number = 0;
 
-    /** Maximum Offset Tolerance for HLC Generation */
+    /** Maximum Offset Tolerance for HLC Generation (also bounds remote drift) */
     static #maxOffsetTolerance: number = 1000 * 60 * 60 * 24; // 24 hours in milliseconds
 
     /** Last Timestamp for HLC Generation */
@@ -75,30 +87,45 @@ export class Hlc {
     /************************** Static Methods: Start ******************************/
 
     static setTimestampOffset(offset: number): void {
-        if (Math.abs(offset) > Hlc.#maxOffsetTolerance) {
+        if (!Number.isFinite(offset)) {
+            throw new Exception(`Timestamp offset must be a finite number. Received: ${offset}`, { code: 'HLC_INVALID_OFFSET' });
+        }
+        const rounded = Math.trunc(offset);
+        if (Math.abs(rounded) > Hlc.#maxOffsetTolerance) {
             throw new Exception(`Timestamp offset exceeds maximum tolerance of ${Hlc.#maxOffsetTolerance} milliseconds.`, { code: 'ERR_DEVICE_TIME_INACCURATE' });
         }
-		Hlc.#timestampOffset = offset;
-	}
+        Hlc.#timestampOffset = rounded;
+    }
 
-	static now() {
-	    return Chrono.now() + Hlc.#timestampOffset;
-	}
+    static now() {
+        return Chrono.now() + Hlc.#timestampOffset;
+    }
+
+    static #requireClientId(): string {
+        const id = Hlc.#currentClientId;
+        if (!id) {
+            throw new Exception('Hlc is not initialized. Call Hlc.init() first.', { code: 'HLC_NOT_INITIALIZED' });
+        }
+        return id;
+    }
+
+    static #assertTimestampInRange(ts: number): void {
+        if (ts > Hlc.#maxTimestamp) {
+            throw new Exception(`HLC timestamp ${ts} exceeds the maximum encodable value.`, { code: 'HLC_TIMESTAMP_OVERFLOW' });
+        }
+    }
 
     static #buildFromHlcString(hlcString: string): Hlc {
-        const hlc = new Hlc(Hlc.#staticHash);
-        if(hlcString.length === 30) {
-            hlc.#ts = Number.parseInt(hlcString.slice(0, 9), 36);
-            hlc.#ct = Number.parseInt(hlcString.slice(10, 14), 36);
-            hlc.#cId = hlcString.slice(15);
-        } else {
-            const [t36, c36, cId] = hlcString.split('-');
-            hlc.#ts = Number.parseInt(t36, 36);
-            hlc.#ct = Number.parseInt(c36, 36);
-            hlc.#cId = cId;
+        if (!Guards.isString(hlcString) || !Hlc.#hlcRegex.test(hlcString)) {
+            throw new Exception(`Invalid HLC string: '${hlcString}'`, { code: 'HLC_INVALID_STRING' });
         }
+        const hlc = new Hlc(Hlc.#staticHash);
+        hlc.#ts = Number.parseInt(hlcString.slice(0, 9), 36);
+        hlc.#ct = Number.parseInt(hlcString.slice(10, 14), 36);
+        hlc.#cId = hlcString.slice(15);
         return hlc;
     }
+
     static #buildFromComponents(ts: number, ct: number, cId: string): Hlc {
         const hlc = new Hlc(Hlc.#staticHash);
         hlc.#ts = ts;
@@ -106,9 +133,19 @@ export class Hlc {
         hlc.#cId = cId;
         return hlc;
     }
-    static #getUpdatedHlc(hlc: HLC, now: number): Hlc {
+
+    static #getUpdatedHlc(hlc: HLC, now: number, clientId: string): Hlc {
         const remote = Guards.isString(hlc) ? Hlc.#buildFromHlcString(hlc) : hlc;
-        const ts = Math.max(now, Hlc.#lastTimestamp, remote.timestamp);
+
+        // Check for remote drift beyond the maximum offset tolerance
+        if (remote.timestamp - now > Hlc.#maxOffsetTolerance) {
+            throw new Exception(
+                `Remote HLC is ${remote.timestamp - now}ms ahead, exceeding tolerance of ${Hlc.#maxOffsetTolerance}ms.`,
+                { code: 'HLC_REMOTE_DRIFT' }
+            );
+        }
+
+        let ts = Math.max(now, Hlc.#lastTimestamp, remote.timestamp);
         let ct = 0;
 
         if (ts === Hlc.#lastTimestamp && ts === remote.timestamp) {
@@ -119,19 +156,40 @@ export class Hlc {
             ct = remote.counter + 1;
         }
 
+        // Counter overflow: roll into the next millisecond.
+        if (ct > Hlc.#maxCounter) {
+            ts++;
+            ct = 0;
+        }
+        Hlc.#assertTimestampInRange(ts);
+
         Hlc.#lastTimestamp = ts;
         Hlc.#counter = ct;
 
-        return Hlc.#buildFromComponents(ts, ct, Hlc.#currentClientId);
+        return Hlc.#buildFromComponents(ts, ct, clientId);
     }
-    static #getNewHlc(now: number): Hlc {
-        if (now > Hlc.#lastTimestamp) {
-            Hlc.#lastTimestamp = now;
-            Hlc.#counter = 0;
+
+    static #getNewHlc(now: number, clientId: string): Hlc {
+        let ts = Hlc.#lastTimestamp;
+        let ct = Hlc.#counter;
+
+        if (now > ts) {
+            ts = now;
+            ct = 0;
         } else {
-            Hlc.#counter++;
+            ct++;
+            // Counter overflow: roll into the next millisecond.
+            if (ct > Hlc.#maxCounter) {
+                ts++;
+                ct = 0;
+            }
         }
-        return Hlc.#buildFromComponents(Hlc.#lastTimestamp, Hlc.#counter, Hlc.#currentClientId);
+        Hlc.#assertTimestampInRange(ts);
+
+        Hlc.#lastTimestamp = ts;
+        Hlc.#counter = ct;
+
+        return Hlc.#buildFromComponents(ts, ct, clientId);
     }
 
     /**
@@ -142,7 +200,7 @@ export class Hlc {
         if (!Number.isFinite(timestamp)) {
             throw new Exception('Timestamp must be a finite number.', { code: 'HLC_INVALID_TIMESTAMP' });
         }
-        const clampedTs = Math.max(0, Math.trunc(timestamp));
+        const clampedTs = Math.min(Hlc.#maxTimestamp, Math.max(0, Math.trunc(timestamp)));
         return Hlc.#buildFromComponents(clampedTs, 0, Hlc.#reservedClientId);
     }
 
@@ -151,19 +209,13 @@ export class Hlc {
     }
 
     static generate(hlc?: HLC): Hlc {
-        if (!Hlc.#currentClientId) {
-            throw new Exception('Hlc is not initialized. Call Hlc.init() first.', { code: 'HLC_NOT_INITIALIZED' });
-        }
+        const clientId = Hlc.#requireClientId();
         const now = Hlc.now();
-        return hlc ? Hlc.#getUpdatedHlc(hlc, now) : Hlc.#getNewHlc(now);
+        return hlc ? Hlc.#getUpdatedHlc(hlc, now, clientId) : Hlc.#getNewHlc(now, clientId);
     }
 
     static init = /* @__PURE__ */ (() => {
         let initialized = false;
-
-        const CLIENT_ID_REGEX = /^[0-9a-z]{15}$/;
-        const MAX_TIMESTAMP = 36 ** 9 - 1; // Maximum value for a 9-character base-36 string ('zzzzzzzzz')
-        const MAX_COUNTER = 36 ** 4 - 1; // Maximum value for a 4-character base-36 string ('zzzz' - 1,679,615)
 
         return (clientId: string, maxOffsetTolerance?: number, initialState?: { timestampOffset?: number, lastTimestamp?: number, lastCounter?: number }): void => {
             if (initialized) {
@@ -172,7 +224,7 @@ export class Hlc {
                 });
             }
 
-            if (!Guards.isString(clientId) || !CLIENT_ID_REGEX.test(clientId)) {
+            if (!Guards.isString(clientId) || !Hlc.#clientIdRegex.test(clientId)) {
                 throw new Exception(`Client ID must be a 15-character lowercase alpha-numeric base-36 string. Received: '${clientId}'`, {
                     code: 'HLC_INVALID_CLIENT_ID'
                 });
@@ -196,17 +248,18 @@ export class Hlc {
                     code: 'HLC_INITIALIZATION_ERROR'
                 });
             }
-            if (Math.abs(timestampOffset) > tolerance) {
+            const offset = Math.trunc(timestampOffset);
+            if (Math.abs(offset) > tolerance) {
                 throw new Exception(`Timestamp offset exceeds maximum tolerance of ${tolerance} milliseconds.`, {
                     code: 'ERR_DEVICE_TIME_INACCURATE'
                 });
             }
-            if (!Number.isSafeInteger(lastTimestamp) || lastTimestamp < 0 || lastTimestamp > MAX_TIMESTAMP) {
+            if (!Number.isSafeInteger(lastTimestamp) || lastTimestamp < 0 || lastTimestamp > Hlc.#maxTimestamp) {
                 throw new Exception(`lastTimestamp out of valid range. Received: ${lastTimestamp}`, {
                     code: 'HLC_INITIALIZATION_ERROR'
                 });
             }
-            if (!Number.isInteger(lastCounter) || lastCounter < 0 || lastCounter > MAX_COUNTER) {
+            if (!Number.isInteger(lastCounter) || lastCounter < 0 || lastCounter > Hlc.#maxCounter) {
                 throw new Exception(`lastCounter out of valid range. Received: ${lastCounter}`, {
                     code: 'HLC_INITIALIZATION_ERROR'
                 });
@@ -214,7 +267,7 @@ export class Hlc {
 
             Hlc.#currentClientId = clientId;
             Hlc.#maxOffsetTolerance = tolerance;
-            Hlc.#timestampOffset = timestampOffset;
+            Hlc.#timestampOffset = offset;
             Hlc.#lastTimestamp = lastTimestamp;
             Hlc.#counter = lastCounter;
 
