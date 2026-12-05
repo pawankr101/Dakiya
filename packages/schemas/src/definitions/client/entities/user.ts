@@ -6,7 +6,7 @@ export const ProfileInfoSchema = DType.Object({
 
     username: DType.String(),
     mobile: DType.String(),
-    email: DType.String({ format: 'email' }),
+    email: DType.Optional(DType.String({ format: 'email' })),
 
     name: DType.Optional(DType.String()),
     dob: DType.Optional(DType.String({ format: 'date' })),

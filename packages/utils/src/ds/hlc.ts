@@ -10,8 +10,11 @@ export class Hlc {
     /** Random Hash for Private Constructor */
     static readonly #staticHash: string = /* @__PURE__ */ getShortId();
 
+    /** Reserved Client ID for lower bounds HLCs */
+    static readonly #reservedClientId: string = "000000000000000";
+
     /** Current Client ID for HLC Generation */
-    static #currentClientId: string = /* @__PURE__ */ getShortId();
+    static #currentClientId: string | undefined;
 
     /** Timestamp Offset for HLC Generation */
     static #timestampOffset: number = 0;
@@ -131,30 +134,91 @@ export class Hlc {
         return Hlc.#buildFromComponents(Hlc.#lastTimestamp, Hlc.#counter, Hlc.#currentClientId);
     }
 
+    /**
+     * Returns the lowest possible HLC for a given epoch timestamp (counter = 0, min clientId).
+     * Useful for range queries and sync boundaries without mutating the local HLC clock.
+     */
+    static lowerBound(timestamp: number): Hlc {
+        if (!Number.isFinite(timestamp)) {
+            throw new Exception('Timestamp must be a finite number.', { code: 'HLC_INVALID_TIMESTAMP' });
+        }
+        const clampedTs = Math.max(0, Math.trunc(timestamp));
+        return Hlc.#buildFromComponents(clampedTs, 0, Hlc.#reservedClientId);
+    }
+
     static parseHlcString(hlcString: string): Hlc {
         return Hlc.#buildFromHlcString(hlcString);
     }
 
     static generate(hlc?: HLC): Hlc {
+        if (!Hlc.#currentClientId) {
+            throw new Exception('Hlc is not initialized. Call Hlc.init() first.', { code: 'HLC_NOT_INITIALIZED' });
+        }
         const now = Hlc.now();
         return hlc ? Hlc.#getUpdatedHlc(hlc, now) : Hlc.#getNewHlc(now);
     }
 
     static init = /* @__PURE__ */ (() => {
         let initialized = false;
+
+        const CLIENT_ID_REGEX = /^[0-9a-z]{15}$/;
+        const MAX_TIMESTAMP = 36 ** 9 - 1; // Maximum value for a 9-character base-36 string ('zzzzzzzzz')
+        const MAX_COUNTER = 36 ** 4 - 1; // Maximum value for a 4-character base-36 string ('zzzz' - 1,679,615)
+
         return (clientId: string, maxOffsetTolerance?: number, initialState?: { timestampOffset?: number, lastTimestamp?: number, lastCounter?: number }): void => {
             if (initialized) {
-                throw new Exception('Hlc has already been initialized. Initialization can only be done once.', { code: 'HLC_INITIALIZATION_ERROR' });
+                throw new Exception('Hlc has already been initialized. Initialization can only be done once.', {
+                    code: 'HLC_INITIALIZATION_ERROR'
+                });
             }
-            initialized = true;
+
+            if (!Guards.isString(clientId) || !CLIENT_ID_REGEX.test(clientId)) {
+                throw new Exception(`Client ID must be a 15-character lowercase alpha-numeric base-36 string. Received: '${clientId}'`, {
+                    code: 'HLC_INVALID_CLIENT_ID'
+                });
+            }
+            if (clientId === Hlc.#reservedClientId) {
+                throw new Exception(`Client ID '${Hlc.#reservedClientId}' is reserved for lower bound HLCs.`, {
+                    code: 'HLC_RESERVED_CLIENT_ID'
+                });
+            }
+
+            const tolerance = maxOffsetTolerance ?? Hlc.#maxOffsetTolerance;
+            if (!Number.isFinite(tolerance) || tolerance < 0) {
+                throw new Exception(`maxOffsetTolerance must be a finite non-negative number. Received: ${tolerance}`, {
+                    code: 'HLC_INITIALIZATION_ERROR'
+                });
+            }
+
+            const { timestampOffset = 0, lastTimestamp = 0, lastCounter = 0 } = initialState ?? {};
+            if (!Number.isFinite(timestampOffset)) {
+                throw new Exception(`timestampOffset must be a finite number. Received: ${timestampOffset}`, {
+                    code: 'HLC_INITIALIZATION_ERROR'
+                });
+            }
+            if (Math.abs(timestampOffset) > tolerance) {
+                throw new Exception(`Timestamp offset exceeds maximum tolerance of ${tolerance} milliseconds.`, {
+                    code: 'ERR_DEVICE_TIME_INACCURATE'
+                });
+            }
+            if (!Number.isSafeInteger(lastTimestamp) || lastTimestamp < 0 || lastTimestamp > MAX_TIMESTAMP) {
+                throw new Exception(`lastTimestamp out of valid range. Received: ${lastTimestamp}`, {
+                    code: 'HLC_INITIALIZATION_ERROR'
+                });
+            }
+            if (!Number.isInteger(lastCounter) || lastCounter < 0 || lastCounter > MAX_COUNTER) {
+                throw new Exception(`lastCounter out of valid range. Received: ${lastCounter}`, {
+                    code: 'HLC_INITIALIZATION_ERROR'
+                });
+            }
 
             Hlc.#currentClientId = clientId;
-            Hlc.#maxOffsetTolerance = maxOffsetTolerance || Hlc.#maxOffsetTolerance;
-
-            const { timestampOffset = 0, lastTimestamp = 0, lastCounter = 0 } = initialState || {};
+            Hlc.#maxOffsetTolerance = tolerance;
             Hlc.#timestampOffset = timestampOffset;
             Hlc.#lastTimestamp = lastTimestamp;
             Hlc.#counter = lastCounter;
+
+            initialized = true;
         }
     })();
 

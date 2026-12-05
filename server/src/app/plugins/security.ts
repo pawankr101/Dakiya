@@ -24,7 +24,6 @@ export const GlobalSecurity: AppPlugin = fastifyPlugin(async (fastify: AppFastif
         allowedHeaders: [
             "Content-Type",
             "Authorization"
-        ],
-        credentials: true
+        ]
     });
 });

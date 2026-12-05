@@ -35,8 +35,7 @@ export const pullSyncQuery = async (userId: string, lastHlc?: string): Promise<P
             // ==========================================
             // INITIAL SYNC: Fetch only active, non-deleted, non-excluded records
             // ==========================================
-            const boundaryTs = Hlc.now() - DB.syncBoundaryInMS;
-            const boundaryHlc = `${boundaryTs.toString(36).padStart(9, '0')}-0000-000000000000000`;
+            const boundaryHlc = Hlc.lowerBound(Hlc.now() - DB.syncBoundaryInMS).toString();
 
             const [
                 users,

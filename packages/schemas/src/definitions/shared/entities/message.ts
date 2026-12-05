@@ -56,15 +56,15 @@ export const PollContentSchema = DType.Object({
     pollQuestion: DType.String(),
     pollOptions: DType.Array(DType.String()),
     pollMultipleAnswers: DType.Boolean(),
-    pollExpiresAt: DType.Optional(DType.String({ format: 'date-time' }))
+    pollExpiresAt: DType.Optional(DType.Epoch())
 }, { $id: 'PollContentSchema' });
 
 export const EventContentSchema = DType.Object({
     eventTitle: DType.String(),
     eventDescription: DType.Optional(DType.String()),
     eventLocation: DType.Optional(DType.String()),
-    eventStartTime: DType.String({ format: 'date-time' }),
-    eventEndTime: DType.Optional(DType.String({ format: 'date-time' }))
+    eventStartTime: DType.Epoch(),
+    eventEndTime: DType.Optional(DType.Epoch())
 }, { $id: 'EventContentSchema' });
 
 export const SystemContentSchema = DType.Object({

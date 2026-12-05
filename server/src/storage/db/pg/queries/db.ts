@@ -169,18 +169,14 @@ const createUserSettingsTable = async (connection: Sql) => {
                 }',
                 backup JSONB DEFAULT '{
                     "enabled": false,
-                    "provider": null,
-                    "backupLocation": null,
                     "backupFrequency": "monthly",
-                    "overWifiOnly": true,
-                    "lastBackupAt": null
+                    "overWifiOnly": true
                 }',
                 account JSONB DEFAULT '{
                     "accountStatus": "active",
                     "twoFactorAuth": false,
-                    "mfa": { "sms": null, "email": null, "totp": null },
-                    "recoveryCodesHash": [],
-                    "lastPasswordChange": null
+                    "mfa": {},
+                    "recoveryCodesHash": []
                 }',
 
                 -- Audit & Sync

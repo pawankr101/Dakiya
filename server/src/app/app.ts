@@ -48,7 +48,7 @@ export class Application<hv extends HttpVersion = AppHttpVersion, hs extends Htt
         });
 
         // Enable WebSocket connections on the server
-        this.#httpServer.enableWebSocketConnection();
+        // this.#httpServer.enableWebSocketConnection();
     }
 
     async #setupApplication() {
