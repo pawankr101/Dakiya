@@ -46,8 +46,51 @@ export const pullSyncQuery = async (userId: string, lastHlc?: string): Promise<P
                 message_reactions
             ] = await Promise.all([
                 tx<User[]>`
-                    SELECT u.id, u.username, u.mobile, u.email, u.name, u.dob, u.gender, u.country, u.is_verified, u.dp, u.bio, u.is_deleted, u.deleted_at, u.created_at, u.updated_at, u.hlc
+                    SELECT
+                        u.id,
+                        u.username,
+                        u.mobile,
+                        CASE
+                            WHEN u.id = ${userId} THEN u.email
+                            WHEN COALESCE(ur_peer.is_blocked, false) THEN NULL
+                            WHEN us.privacy->>'email' = 'everyone' THEN u.email
+                            WHEN us.privacy->>'email' = 'contacts' AND COALESCE(ur_peer.is_contact, false) THEN u.email
+                            ELSE NULL
+                        END AS email,
+                        u.name,
+                        CASE
+                            WHEN u.id = ${userId} THEN u.dob
+                            WHEN COALESCE(ur_peer.is_blocked, false) THEN NULL
+                            WHEN us.privacy->>'dob' = 'everyone' THEN u.dob
+                            WHEN us.privacy->>'dob' = 'contacts' AND COALESCE(ur_peer.is_contact, false) THEN u.dob
+                            ELSE NULL
+                        END AS dob,
+                        u.gender,
+                        u.country,
+                        u.is_verified,
+                        CASE
+                            WHEN u.id = ${userId} THEN u.dp
+                            WHEN COALESCE(ur_peer.is_blocked, false) THEN NULL
+                            WHEN us.privacy->>'dp' = 'everyone' THEN u.dp
+                            WHEN us.privacy->>'dp' = 'contacts' AND COALESCE(ur_peer.is_contact, false) THEN u.dp
+                            ELSE NULL
+                        END AS dp,
+                        CASE
+                            WHEN u.id = ${userId} THEN u.bio
+                            WHEN COALESCE(ur_peer.is_blocked, false) THEN NULL
+                            WHEN us.privacy->>'bio' = 'everyone' THEN u.bio
+                            WHEN us.privacy->>'bio' = 'contacts' AND COALESCE(ur_peer.is_contact, false) THEN u.bio
+                            ELSE NULL
+                        END AS bio,
+                        u.is_deleted,
+                        u.deleted_at,
+                        u.created_at,
+                        u.updated_at,
+                        u.hlc
                     FROM users u
+                    LEFT JOIN user_settings us ON us.user_id = u.id
+                    LEFT JOIN user_relationships ur_peer
+                        ON ur_peer.owner_id = u.id AND ur_peer.user_id = ${userId}
                     WHERE u.is_deleted = false
                         AND (
                             u.id = ${userId}
@@ -88,7 +131,10 @@ export const pullSyncQuery = async (userId: string, lastHlc?: string): Promise<P
                         )
                         AND EXISTS (
                             SELECT 1 FROM conversation_members cm
-                            WHERE cm.conversation_id = m.conversation_id AND cm.user_id = ${userId} AND cm.is_active = true
+                            WHERE cm.conversation_id = m.conversation_id
+                                AND cm.user_id = ${userId}
+                                AND cm.is_active = true
+                                AND (cm.cleared_at IS NULL OR m.created_at > cm.cleared_at)
                         )
                 `,
                 tx<MessageReaction[]>`
@@ -102,7 +148,10 @@ export const pullSyncQuery = async (userId: string, lastHlc?: string): Promise<P
                         )
                         AND EXISTS (
                             SELECT 1 FROM conversation_members cm
-                            WHERE cm.conversation_id = m.conversation_id AND cm.user_id = ${userId} AND cm.is_active = true
+                            WHERE cm.conversation_id = m.conversation_id
+                                AND cm.user_id = ${userId}
+                                AND cm.is_active = true
+                                AND (cm.cleared_at IS NULL OR m.created_at > cm.cleared_at)
                         )
                 `
             ]);
@@ -123,8 +172,11 @@ export const pullSyncQuery = async (userId: string, lastHlc?: string): Promise<P
         }
 
         // ==========================================
-        // INCREMENTAL SYNC: Fetch changes & tombstones since lastHlc
+        // INCREMENTAL SYNC: Fetch changes & tombstones since lastHlc (with PostgreSQL Multi-Version Concurrency Control (MVCC) lookback)
         // ==========================================
+        const lastTs = Hlc.parseHlcString(lastHlc).timestamp;
+        const queryHlc = Hlc.lowerBound(lastTs - DB.syncLookBackInMS).toString();
+
         const [
             users,
             user_relationships,
@@ -136,9 +188,52 @@ export const pullSyncQuery = async (userId: string, lastHlc?: string): Promise<P
             excludedReactions
         ] = await Promise.all([
             tx<User[]>`
-                SELECT u.id, u.username, u.mobile, u.email, u.name, u.dob, u.gender, u.country, u.is_verified, u.dp, u.bio, u.is_deleted, u.deleted_at, u.created_at, u.updated_at, u.hlc
+                SELECT
+                    u.id,
+                    u.username,
+                    u.mobile,
+                    CASE
+                        WHEN u.id = ${userId} THEN u.email
+                        WHEN COALESCE(ur_peer.is_blocked, false) THEN NULL
+                        WHEN us.privacy->>'email' = 'everyone' THEN u.email
+                        WHEN us.privacy->>'email' = 'contacts' AND COALESCE(ur_peer.is_contact, false) THEN u.email
+                        ELSE NULL
+                    END AS email,
+                    u.name,
+                    CASE
+                        WHEN u.id = ${userId} THEN u.dob
+                        WHEN COALESCE(ur_peer.is_blocked, false) THEN NULL
+                        WHEN us.privacy->>'dob' = 'everyone' THEN u.dob
+                        WHEN us.privacy->>'dob' = 'contacts' AND COALESCE(ur_peer.is_contact, false) THEN u.dob
+                        ELSE NULL
+                    END AS dob,
+                    u.gender,
+                    u.country,
+                    u.is_verified,
+                    CASE
+                        WHEN u.id = ${userId} THEN u.dp
+                        WHEN COALESCE(ur_peer.is_blocked, false) THEN NULL
+                        WHEN us.privacy->>'dp' = 'everyone' THEN u.dp
+                        WHEN us.privacy->>'dp' = 'contacts' AND COALESCE(ur_peer.is_contact, false) THEN u.dp
+                        ELSE NULL
+                    END AS dp,
+                    CASE
+                        WHEN u.id = ${userId} THEN u.bio
+                        WHEN COALESCE(ur_peer.is_blocked, false) THEN NULL
+                        WHEN us.privacy->>'bio' = 'everyone' THEN u.bio
+                        WHEN us.privacy->>'bio' = 'contacts' AND COALESCE(ur_peer.is_contact, false) THEN u.bio
+                        ELSE NULL
+                    END AS bio,
+                    u.is_deleted,
+                    u.deleted_at,
+                    u.created_at,
+                    u.updated_at,
+                    u.hlc
                 FROM users u
-                WHERE u.hlc > ${lastHlc}
+                LEFT JOIN user_settings us ON us.user_id = u.id
+                LEFT JOIN user_relationships ur_peer
+                    ON ur_peer.owner_id = u.id AND ur_peer.user_id = ${userId}
+                WHERE (u.hlc >= ${queryHlc} OR us.hlc >= ${queryHlc} OR ur_peer.hlc >= ${queryHlc})
                     AND (
                         u.id = ${userId}
                         OR EXISTS (SELECT 1 FROM user_relationships ur WHERE ur.owner_id = ${userId} AND ur.user_id = u.id)
@@ -153,11 +248,11 @@ export const pullSyncQuery = async (userId: string, lastHlc?: string): Promise<P
             `,
             tx<UserRelationship[]>`
                 SELECT * FROM user_relationships
-                WHERE owner_id = ${userId} AND hlc > ${lastHlc}
+                WHERE owner_id = ${userId} AND hlc >= ${queryHlc}
             `,
             tx<Conversation[]>`
                 SELECT c.* FROM conversations c
-                WHERE c.hlc > ${lastHlc}
+                WHERE c.hlc >= ${queryHlc}
                     AND EXISTS (
                         SELECT 1 FROM conversation_members cm
                         WHERE cm.conversation_id = c.id
@@ -167,7 +262,7 @@ export const pullSyncQuery = async (userId: string, lastHlc?: string): Promise<P
             `,
             tx<ConversationMember[]>`
                 SELECT cm.* FROM conversation_members cm
-                WHERE cm.hlc > ${lastHlc}
+                WHERE cm.hlc >= ${queryHlc}
                     AND EXISTS (
                         SELECT 1 FROM conversation_members my_cm
                         WHERE my_cm.conversation_id = cm.conversation_id
@@ -177,7 +272,7 @@ export const pullSyncQuery = async (userId: string, lastHlc?: string): Promise<P
             `,
             tx<Message[]>`
                 SELECT m.* FROM messages m
-                WHERE m.hlc > ${lastHlc}
+                WHERE m.hlc >= ${queryHlc}
                     AND NOT EXISTS (
                         SELECT 1 FROM message_exclusions me
                         WHERE me.message_root_id = m.root_id AND me.deleted_for = ${userId}
@@ -187,12 +282,13 @@ export const pullSyncQuery = async (userId: string, lastHlc?: string): Promise<P
                         WHERE cm.conversation_id = m.conversation_id
                             AND cm.user_id = ${userId}
                             AND (cm.is_active = true OR m.hlc <= cm.hlc)
+                            AND (cm.cleared_at IS NULL OR m.created_at > cm.cleared_at)
                     )
             `,
             tx<MessageReaction[]>`
                 SELECT mr.* FROM message_reactions mr
                 JOIN messages m ON mr.message_id = m.id
-                WHERE mr.hlc > ${lastHlc}
+                WHERE mr.hlc >= ${queryHlc}
                     AND NOT EXISTS (
                         SELECT 1 FROM message_exclusions me
                         WHERE me.message_root_id = mr.message_root_id AND me.deleted_for = ${userId}
@@ -202,17 +298,18 @@ export const pullSyncQuery = async (userId: string, lastHlc?: string): Promise<P
                         WHERE cm.conversation_id = m.conversation_id
                             AND cm.user_id = ${userId}
                             AND (cm.is_active = true OR mr.hlc <= cm.hlc)
+                            AND (cm.cleared_at IS NULL OR m.created_at > cm.cleared_at)
                     )
             `,
             tx<{ id: string }[]>`
                 SELECT m.id FROM messages m
                 JOIN message_exclusions me ON me.message_root_id = m.root_id
-                WHERE me.deleted_for = ${userId} AND me.hlc > ${lastHlc}
+                WHERE me.deleted_for = ${userId} AND me.hlc >= ${queryHlc}
             `,
             tx<{ id: string }[]>`
                 SELECT mr.id FROM message_reactions mr
                 JOIN message_exclusions me ON me.message_root_id = mr.message_root_id
-                WHERE me.deleted_for = ${userId} AND me.hlc > ${lastHlc}
+                WHERE me.deleted_for = ${userId} AND me.hlc >= ${queryHlc}
             `
         ]);
 

@@ -65,7 +65,8 @@ export const DB = {
     maxPoolSize: 20,
     idleTimeoutMillis: 30000,
     connectionTimeoutMillis: 2000,
-    syncBoundaryInMS: 30 * 24 * 60 * 60 * 1000 // 30 days in milliseconds
+    syncBoundaryInMS: 30 * 24 * 60 * 60 * 1000, // 30 days in milliseconds
+    syncLookBackInMS: 5 * 1000  // 5 seconds MVCC commit buffer
 }
 
 export const NATS = {
