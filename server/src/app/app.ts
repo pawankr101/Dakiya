@@ -1,7 +1,7 @@
 import { Exception, Guards, getUuid } from '@dakiya/utils';
 import Fastify, { type FastifyServerFactory } from 'fastify';
 import { API_DOCS, HTTP_SERVER } from '../config';
-import { type HttpSecurity, HttpServer, type HttpVersion, type RequestListener, type Server, type ServerOptions } from '../servers';
+import { type HttpSecurity, HttpServer, type HttpVersion, type RequestListener, type Server, type ServerOptions, WsServer } from '../servers';
 import { AppRoutes } from './app.route';
 import { AppPlugins } from './plugins';
 import type { AppFastify, AppHttpSecurity, AppHttpVersion } from './types';
@@ -20,9 +20,14 @@ export class Application<hv extends HttpVersion = AppHttpVersion, hs extends Htt
     readonly #httpVersion: hv; readonly #httpSecurity: hs;
     readonly #httpServer: HttpServer<hv, hs>;
     readonly #fastifyApp: AppFastify;
+    #shuttingDown = false;
 
     private constructor(hv: hv, hs: hs, privateHash: string) {
-        if (privateHash !== Application.#staticHash) throw new Exception(`'Application' class constructor can not be called from outside.`, { code: 'DAKIYA_APP_ERROR' });
+        if (privateHash !== Application.#staticHash) {
+            throw new Exception(`'Application' class constructor can not be called from outside.`, {
+                code: 'DAKIYA_APP_ERROR'
+            });
+        }
 
         this.#httpVersion = hv;
         this.#httpSecurity = hs;
@@ -32,10 +37,13 @@ export class Application<hv extends HttpVersion = AppHttpVersion, hs extends Htt
         }
         this.#httpServer = HttpServer.build(hv, hs, serverOptions);
         this.#fastifyApp = Fastify({
-            serverFactory: ((requestHandler: RequestListener): Server => (this.#httpServer as HttpServer).addRequestListener(requestHandler)) as unknown as FastifyServerFactory<Server>,
+            serverFactory: ((requestHandler: RequestListener<hv>): Server<hv, hs> => {
+                const server: HttpServer<hv, hs> = this.#httpServer;
+                return server.addRequestListener(requestHandler);
+            }) as unknown as FastifyServerFactory<Server>,
             genReqId: () => getUuid(true),
             pluginTimeout: 30000
-        }) as unknown as AppFastify;
+        });
     }
 
     #setupServerLevelHandlers() {
@@ -59,6 +67,44 @@ export class Application<hv extends HttpVersion = AppHttpVersion, hs extends Htt
         } catch (error) {
             throw Exception.from(error as Exception, { code: 'APPLICATION_SETUP_ERROR' });
         }
+    }
+
+    #shutdown = async (signal: string, exitCode = 0): Promise<void> => {
+        if (this.#shuttingDown) return;
+        this.#shuttingDown = true;
+
+        console.log(`\u001b[33m  [S] Received ${signal}. Initiating graceful shutdown...`);
+
+        const forceExitTimer = setTimeout(() => {
+            console.error('\u001b[31m  [S] Graceful shutdown timed out. Forcing exit.');
+            process.exit(1);
+        }, 15000).unref();
+
+        try {
+            await WsServer.close();
+            // Stops accepting new HTTP connections, drains in-flight requests,
+            // and runs startup.ts's onClose hook (HLC save -> PG.close -> Nats.close)
+            await this.#fastifyApp.close();
+            clearTimeout(forceExitTimer);
+            console.log('\u001b[34m  [S] Graceful shutdown complete.');
+            process.exit(exitCode);
+        } catch (error) {
+            console.error('\u001b[31m  [S] Error during graceful shutdown:', error);
+            process.exit(1);
+        }
+    }
+
+    #registerShutdownHandlers(): void {
+        process.once('SIGTERM', () => this.#shutdown('SIGTERM', 0));
+        process.once('SIGINT', () => this.#shutdown('SIGINT', 0));
+        process.once('unhandledRejection', (reason) => {
+            console.error('\u001b[31m  [S] Unhandled promise rejection:', reason);
+            this.#shutdown('unhandledRejection', 1);
+        });
+        process.once('uncaughtException', (error) => {
+            console.error('\u001b[31m  [S] Uncaught exception:', error);
+            this.#shutdown('uncaughtException', 1);
+        });
     }
 
     /**
@@ -85,6 +131,7 @@ export class Application<hv extends HttpVersion = AppHttpVersion, hs extends Htt
      */
     async start(host: string, port: number) {
         try {
+            this.#registerShutdownHandlers();
             await this.#setupApplication();
             await this.#fastifyApp.ready();
             this.#httpServer.start({ host, port }, {
@@ -95,7 +142,11 @@ export class Application<hv extends HttpVersion = AppHttpVersion, hs extends Htt
                 },
                 listener: () => {
                     console.log(`\u001b[34m  [S] Server Started:`);
-                    console.log(`\u001b[34m  [S] Server info:\n\u001b[34m      Base URL: ${this.#httpSecurity}://${host}:${port}\n\u001b[34m      Swagger URL: ${this.#httpSecurity}://${host}:${port}${API_DOCS.routePrefix}\n\u001b[34m      Network Protocol: ${this.#httpVersion}\n\u001b[34m      Process id: ${process.pid}`);
+                    console.log(`\u001b[34m  [S] Server info:`);
+                    console.log(`\u001b[34m      Base URL: ${this.#httpSecurity}://${host}:${port}`);
+                    console.log(`\u001b[34m      Swagger URL: ${this.#httpSecurity}://${host}:${port}${API_DOCS.routePrefix}`);
+                    console.log(`\u001b[34m      Network Protocol: ${this.#httpVersion}`);
+                    console.log(`\u001b[34m      Process id: ${process.pid}`);
                 }
             });
         } catch (error) {

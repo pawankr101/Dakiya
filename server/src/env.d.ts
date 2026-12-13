@@ -1,9 +1,14 @@
 export interface Env {
     // ENV
     DAKIYA_ENV: 'dev' | 'uat' | 'test' | 'prod';
+
     // Server configuration
     DAKIYA_SERVER_HOST: string;
     DAKIYA_SERVER_PORT: string;
+
+    // WebSocket configuration
+    WS_NO_BUFFER_UTIL: string;
+    WS_NO_UTF_8_VALIDATE: string;
 
     // JWT configuration
     DAKIYA_JWT_SECRET: string;

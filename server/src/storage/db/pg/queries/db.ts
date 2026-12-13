@@ -1,6 +1,6 @@
 import { Exception } from '@dakiya/utils';
 import postgres, { type Sql } from 'postgres';
-import { DB } from '../../../../config';
+import { DAKIYA_ENV, DB } from '../../../../config';
 import { askForConfirmation } from '../../../../utils';
 
 export const createDbIfNotExists = async () => {
@@ -12,6 +12,18 @@ export const createDbIfNotExists = async () => {
             await tempConnection`CREATE DATABASE ${tempConnection(database)}`;
             console.log(`Database "${database}" created successfully.`);
         } else if (deleteOldDatabase) {
+            if (DAKIYA_ENV === 'prod') {
+                throw new Exception(
+                    'Refusing to drop database when DAKIYA_ENV=prod. Unset DAKIYA_DB_DELETE_OLD_DATABASE.',
+                    { code: 'DAKIYA_PG_ERROR' }
+                );
+            }
+            if (!process.stdin.isTTY) {
+                throw new Exception(
+                    'DAKIYA_DB_DELETE_OLD_DATABASE=true requires an interactive TTY for confirmation.',
+                    { code: 'DAKIYA_PG_ERROR' }
+                );
+            }
             const confirmation = await askForConfirmation({
                 question: `\n\u001b[31m  [S] ⚠️ Are you sure you want to delete and recreate the database "${database}"?\n\u001b[31m  [S] This action is irreversible. (yes/no): `,
                 expectedAnswer: ['yes', 'y'],

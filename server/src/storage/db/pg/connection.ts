@@ -50,7 +50,7 @@ export const PG: PG = (() => {
         try {
             if (isConnected) return;
             await createDbIfNotExists();
-            const { host, port, database, user, password, maxPoolSize: max, idleTimeoutMillis: idle_timeout, connectionTimeoutMillis: connect_timeout } = DB;
+            const { host, port, database, user, password, maxPoolSize: max, idleTimeout: idle_timeout, connectionTimeout: connect_timeout } = DB;
             connection = postgres({
                 host, port, database, user, password, max, idle_timeout, connect_timeout,
                 transform: {
@@ -96,11 +96,24 @@ export const PG: PG = (() => {
 
     PG.ping = async () => {
         if (!isConnected) return false;
+        let timer: NodeJS.Timeout | undefined;
+        const query = connection`SELECT 1`;
+        query.catch(() => {});
         try {
-            await connection`SELECT 1`;
+            await Promise.race([
+                query,
+                new Promise<never>((_, reject) => {
+                    timer = setTimeout(() => {
+                        query.cancel();
+                        reject(new Error('PG ping timeout'));
+                    }, DB.pingTimeoutMillis);
+                })
+            ]);
             return true;
         } catch {
             return false;
+        } finally {
+            clearTimeout(timer);
         }
     };
 
@@ -116,7 +129,7 @@ export const PG: PG = (() => {
 
     PG.close = async () => {
         if (isConnected || connection) {
-            await connection.end();
+            await connection.end({ timeout: DB.connectionTimeout });
             connection = null as unknown as Sql;
             isConnected = false;
             console.log('DB connection closed successfully.');

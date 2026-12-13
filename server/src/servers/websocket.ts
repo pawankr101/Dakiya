@@ -1,5 +1,5 @@
 import type { Duplex } from 'node:stream';
-import { type WebSocket, WebSocketServer } from 'ws';
+import { WebSocket, WebSocketServer } from 'ws';
 import type { Request } from './http-server';
 
 export interface WsServer {
@@ -15,19 +15,21 @@ export interface WsServer {
      * * If the URL does not match, it destroys the socket to prevent unauthorized access.
      */
     handleWsUpgrade(request: Request, socket: Duplex, head: Buffer): void;
+
+    close(): Promise<void>;
 }
+
+const handleConnection = (ws: WebSocket, request: Request) => {
+    ws.on('message', (data) => {
+        // Handle incoming messages
+        console.log(request.url);
+        console.log(data);
+    });
+};
 
 export const WsServer: WsServer = (() => {
     const wsServer: WsServer = Object.create(null);
     const wss = new WebSocketServer({ noServer: true });
-
-    const handleConnection = (ws: WebSocket, request: Request) => {
-        ws.on('message', (data) => {
-            // Handle incoming messages
-            console.log(request.url);
-            console.log(data);
-        });
-    };
 
     wsServer.handleWsUpgrade = (request: Request, socket: Duplex, head: Buffer) => {
         if(request.url === '/ws') {
@@ -35,6 +37,18 @@ export const WsServer: WsServer = (() => {
         } else {
             socket.destroy();
         }
+    };
+
+    wsServer.close = async () => {
+        wss.clients.forEach((client) => {
+            if (client.readyState === WebSocket.OPEN) {
+                client.close(1001, 'Server is shutting down');
+            }
+        });
+
+        return new Promise<void>((resolve, reject) => {
+            wss.close((error) => error ? reject(error) : resolve());
+        });
     };
 
     return Object.freeze(wsServer);

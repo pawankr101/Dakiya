@@ -6,6 +6,10 @@ import { Jwt } from "./jwt";
 
 const { cacheKeyPrefix, sessionTTLInSeconds, passwordHashing: { saltLength, keyLength } } = AUTH;
 
+/**
+ * #### Session Interface
+ * Represents the structure of a user session, containing the user ID and client ID.
+ */
 export interface Session {
     uid: string;
     cid: string;

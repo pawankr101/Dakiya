@@ -26,7 +26,7 @@ export const Startup: AppPlugin = fastifyPlugin(async (fastify: AppFastify) => {
         } catch(error) {
             console.error('Error updating HLC offset or saving state to cache:', error);
         }
-    }, HLC.offsetUpdateIntervalMS);
+    }, HLC.offsetUpdateIntervalMS).unref();
 
     // Closing services gracefully on application shutdown
     fastify.addHook('onClose', async () => {

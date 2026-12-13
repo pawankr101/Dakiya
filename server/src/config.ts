@@ -3,11 +3,7 @@ import { fileURLToPath } from "node:url";
 
 const ROOT_DIR = fileURLToPath(new URL('.', import.meta.url));
 
-export const ENV = {
-    DAKIYA_ENV: process.env.DAKIYA_ENV,
-    WS_NO_BUFFER_UTIL: true,
-    WS_NO_UTF_8_VALIDATE: true
-}
+export const DAKIYA_ENV = process.env.DAKIYA_ENV
 
 export const APP_CONFIG = {
     name: 'Dakiya',
@@ -63,8 +59,9 @@ export const DB = {
     password: process.env.DAKIYA_DB_PASSWORD,
     deleteOldDatabase: process.env.DAKIYA_DB_DELETE_OLD_DATABASE === 'true',
     maxPoolSize: 20,
-    idleTimeoutMillis: 30000,
-    connectionTimeoutMillis: 2000,
+    idleTimeout: 30, // 30 seconds
+    connectionTimeout: 5, // 5 seconds
+    pingTimeoutMillis: 5000, // 5 seconds
     syncBoundaryInMS: 30 * 24 * 60 * 60 * 1000, // 30 days in milliseconds
     syncLookBackInMS: 5 * 1000  // 5 seconds MVCC commit buffer
 }
@@ -79,7 +76,7 @@ export const NATS = {
 
 export const CACHE = {
     database: process.env.DAKIYA_CACHE_DATABASE,
-    maxTTL: 15 * 24 * 60 * 60 // 15 days in seconds
+    maxTtlMS: 15 * 24 * 60 * 60 * 1000 // 15 days in milliseconds
 }
 
 export const HLC = {
