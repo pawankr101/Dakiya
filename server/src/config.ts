@@ -44,7 +44,7 @@ export const THREADING = {
 export const AUTH = {
     jwtSecret: process.env.DAKIYA_JWT_SECRET,
     cacheKeyPrefix: '__dakiya_session__',
-    sessionTTLInSeconds: 60 * 60 * 24 * 7, // 7 days in seconds
+    sessionTTLMS: 60 * 60 * 24 * 7 * 1000, // 7 days in milliseconds
     passwordHashing: {
         saltLength: 32,
         keyLength: 64

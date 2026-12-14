@@ -4,7 +4,7 @@ import { AUTH } from "../config";
 import { Cache } from "../storage";
 import { Jwt } from "./jwt";
 
-const { cacheKeyPrefix, sessionTTLInSeconds, passwordHashing: { saltLength, keyLength } } = AUTH;
+const { cacheKeyPrefix, sessionTTLMS: maxAge, passwordHashing: { saltLength, keyLength } } = AUTH;
 
 /**
  * #### Session Interface
@@ -86,7 +86,7 @@ const tokenCacheKey = (token: string): string => {
  */
 export const createSession = async (userId: string, clientId: string) => {
     const token = await Jwt.generateToken({ uid: userId, cid: clientId, iat: Hlc.now() });
-    const saved = await Cache.setData<Session>(tokenCacheKey(token), { uid: userId, cid: clientId }, { maxAge: sessionTTLInSeconds, autoRefresh: true });
+    const saved = await Cache.setData<Session>(tokenCacheKey(token), { uid: userId, cid: clientId }, { maxAge, autoRefresh: true });
     if (!saved) throw new Exception('Failed to persist session in cache.', { code: 'AUTH_SESSION_ERROR' });
     return token;
 };
