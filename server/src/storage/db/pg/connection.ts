@@ -106,7 +106,7 @@ export const PG: PG = (() => {
                     timer = setTimeout(() => {
                         query.cancel();
                         reject(new Error('PG ping timeout'));
-                    }, DB.pingTimeoutMillis);
+                    }, DB.pingTimeoutMS);
                 })
             ]);
             return true;

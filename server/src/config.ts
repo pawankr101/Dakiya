@@ -61,7 +61,7 @@ export const DB = {
     maxPoolSize: 20,
     idleTimeout: 30, // 30 seconds
     connectionTimeout: 5, // 5 seconds
-    pingTimeoutMillis: 5000, // 5 seconds
+    pingTimeoutMS: 5 * 1000, // 5 seconds
     syncBoundaryInMS: 30 * 24 * 60 * 60 * 1000, // 30 days in milliseconds
     syncLookBackInMS: 5 * 1000  // 5 seconds MVCC commit buffer
 }

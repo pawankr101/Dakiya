@@ -177,9 +177,9 @@ export interface NatsStoreOptions {
 
 export interface NatsStoreSetOptions {
     /** Per-key TTL in milliseconds (clamped to bucket ttl). 0 or omitted uses bucket default. */
-    maxAge?: number;
+    maxAgeMS?: number;
 
-    /** Refreshes the key's TTL on read once half of maxAge has elapsed. */
+    /** Refreshes the key's TTL on read once half of maxAgeMS has elapsed. */
     autoRefresh?: boolean;
 }
 
@@ -187,8 +187,8 @@ export interface NatsStoreEntry<T> {
     value: T | null;
     /** 0 if the key has never existed (or was evicted); > 0 if active, expired, or deleted. */
     revision: number;
-    /** Effective TTL in ms (per-key maxAge or bucket ttl), or 0 when value is null. */
-    maxAge: number;
+    /** Effective TTL in ms (per-key maxAgeMS or bucket ttl), or 0 when value is null. */
+    maxAgeMS: number;
     /** Whether sliding autoRefresh was enabled on this entry. */
     autoRefresh: boolean;
     /** Server-side creation timestamp in epoch ms, or null when value is null. */
@@ -405,7 +405,7 @@ export class NatsStore {
     }
 
     /**
-     * ##### Retrieves the full entry associated with a key from the NATS KV store, including value, revision, maxAge, autoRefresh, and createdAt.
+     * ##### Retrieves the full entry associated with a key from the NATS KV store, including value, revision, maxAgeMS, autoRefresh, and createdAt.
      * @param key The key whose entry is to be retrieved.
      * @returns A promise that resolves to the full entry associated with the key, or an entry with null value if the key does not exist or has expired.
      * @throws {Exception} If there is an error accessing the NATS KV store.
@@ -426,24 +426,24 @@ export class NatsStore {
         try {
             const entry = await store.get(key);
             if (!entry) {
-                return ({ value: null, revision: 0, maxAge: 0, autoRefresh: false, createdAt: null });
+                return ({ value: null, revision: 0, maxAgeMS: 0, autoRefresh: false, createdAt: null });
             }
             const { operation, revision, created } = entry;
 
             if (operation === 'DEL' || operation === 'PURGE') {
-                return ({ value: null, revision, maxAge: 0, autoRefresh: false, createdAt: null });
+                return ({ value: null, revision, maxAgeMS: 0, autoRefresh: false, createdAt: null });
             }
 
             const [v, e, r] = entry.json<StoreEnvelope<T>>();
             const createdAt = created.getTime();
 
             if (e && (Date.now() - createdAt) > e) {
-                return ({ value: null, revision, maxAge: 0, autoRefresh: false, createdAt: null });
+                return ({ value: null, revision, maxAgeMS: 0, autoRefresh: false, createdAt: null });
             }
 
             return ({
                 value: v,
-                maxAge: e ?? this.#maxTTL,
+                maxAgeMS: e ?? this.#maxTTL,
                 autoRefresh: r === 1,
                 revision, createdAt
             });
@@ -459,14 +459,14 @@ export class NatsStore {
             });
         }
 
-        const { maxAge = 0, autoRefresh = false } = options ?? {};
-        if (!Guards.isNumber(maxAge) || maxAge < 0) {
-            throw new Exception('Invalid maxAge. maxAge must be a non-negative number.', {
+        const { maxAgeMS = 0, autoRefresh = false } = options ?? {};
+        if (!Guards.isNumber(maxAgeMS) || maxAgeMS < 0) {
+            throw new Exception('Invalid maxAgeMS. maxAgeMS must be a non-negative number.', {
                 code: 'DAKIYA_NATS_STORE_ERROR'
             });
         }
 
-        const effectiveTtl = maxAge > 0 && maxAge < this.#maxTTL ? maxAge : this.#maxTTL;
+        const effectiveTtl = maxAgeMS > 0 && maxAgeMS < this.#maxTTL ? maxAgeMS : this.#maxTTL;
         const payload: StoreEnvelope<T> = autoRefresh
             ? [value, effectiveTtl, 1]
             : effectiveTtl < this.#maxTTL
@@ -486,8 +486,8 @@ export class NatsStore {
      * @example
      * ```ts
      * await natsStore.set('my-key', 'my-value');
-     * await natsStore.set('my-key', 'my-value', { maxAge: 60000, autoRefresh: true });
-     * await natsStore.set('my-key', { foo: 'bar' }, { maxAge: 30000 });
+     * await natsStore.set('my-key', 'my-value', { maxAgeMS: 60000, autoRefresh: true });
+     * await natsStore.set('my-key', { foo: 'bar' }, { maxAgeMS: 30000 });
      * await natsStore.set('my-key', 42, { autoRefresh: true });
      * ```
      */
@@ -509,14 +509,14 @@ export class NatsStore {
      * @param key The key to update.
      * @param value The new value to store.
      * @param revision The expected revision returned by `getEntry()` (0 if key does not exist).
-     * @param options Optional per-key TTL (`maxAge`) and `autoRefresh` settings.
+     * @param options Optional per-key TTL (`maxAgeMS`) and `autoRefresh` settings.
      * @returns `true` if the write succeeded, or `false` on a revision conflict (`10071`).
      * @throws {Exception} On invalid arguments, disconnected/destroyed store, or non-conflict NATS errors.
      * @example
      * ```ts
      * const entry = await natsStore.getEntry<string>('my-key');
      * if (entry.value !== null) {
-     *   const success = await natsStore.update('my-key', 'new-value', entry.revision, { maxAge: 60000 });
+     *   const success = await natsStore.update('my-key', 'new-value', entry.revision, { maxAgeMS: 60000 });
      *   if (success) {
      *     console.log('Key updated successfully.');
      *   } else {

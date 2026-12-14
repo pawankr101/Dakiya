@@ -5,18 +5,18 @@ import { type Nats, NatsStore, StorageType } from "../../services";
 export interface CacheSetOptions {
     /**
      * The maximum age of the value in milliseconds.
-     * @description Maximum age (maxAge) determines how long the value will be stored in the cache before it is considered expired and eligible for removal.
-     * The behavior of maxAge is as follows:
+     * @description Maximum age (maxAgeMS) determines how long the value will be stored in the cache before it is considered expired and eligible for removal.
+     * The behavior of maxAgeMS is as follows:
      * * If set to 0, the value will be expired after Cache.maxTTL milliseconds (default behavior).
      * * If set to a value greater than 0, the value will be expired after the specified number of milliseconds.
      * * If set to a value greater than Cache.maxTTL, the value will be expired after Cache.maxTTL milliseconds.
-     * * The maxAge is capped to CACHE.maxTTL to prevent excessive memory usage and ensure that the cache does not grow indefinitely.
+     * * The maxAgeMS is capped to CACHE.maxTTL to prevent excessive memory usage and ensure that the cache does not grow indefinitely.
      * @default 0
      */
-    maxAge?: number;
+    maxAgeMS?: number;
     /**
      * Indicates whether the key's TTL should be refreshed on access.
-     * @description The autoRefresh feature is implemented by re-setting the key with the same value and maxAge when it is accessed after half of its TTL has elapsed.
+     * @description The autoRefresh feature is implemented by re-setting the key with the same value and maxAgeMS when it is accessed after half of its TTL has elapsed.
      * This means that the key's value will remain unchanged, but its expiration time will be extended.
      * @default false
      */
@@ -43,7 +43,7 @@ export interface Cache {
     * Sets a value in the cache.
     * @param key The key to set.
     * @param value The value to set.
-    * @param options Optional settings for the cache entry, including maxAge and autoRefresh.
+    * @param options Optional settings for the cache entry, including maxAgeMS and autoRefresh.
     * @returns A promise resolving to true if the value was set successfully, or false otherwise.
     */
     set(key: string, value: string, options?: CacheSetOptions): Promise<boolean>;
@@ -60,7 +60,7 @@ export interface Cache {
     * Sets a value in the cache after serializing it to JSON.
     * @param key The key to set.
     * @param value The value to set.
-    * @param options Optional settings for the cache entry, including maxAge and autoRefresh.
+    * @param options Optional settings for the cache entry, including maxAgeMS and autoRefresh.
     * @returns A promise resolving to true if the value was set successfully, or false otherwise.
     * @note Use {@link set} if you want to set a raw string value instead of serializing it to JSON.
     */
