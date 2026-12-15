@@ -5,6 +5,7 @@ export interface Env {
     // Server configuration
     DAKIYA_SERVER_HOST: string;
     DAKIYA_SERVER_PORT: string;
+    DAKIYA_SERVER_TRUST_PROXY: string;
 
     // WebSocket configuration
     WS_NO_BUFFER_UTIL: string;

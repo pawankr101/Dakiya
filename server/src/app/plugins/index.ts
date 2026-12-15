@@ -6,6 +6,7 @@ import { GlobalSchemas } from "./schema";
 import { GlobalSecurity } from "./security";
 import { Startup } from "./startup";
 import { DakiyaSwagger } from "./swagger";
+import { GlobalThrottler } from "./throttler";
 
 export const AppPlugins: AppPlugin = fastifyPlugin(async (fastify: AppFastify) => {
 
@@ -20,6 +21,9 @@ export const AppPlugins: AppPlugin = fastifyPlugin(async (fastify: AppFastify) =
 
     // API Responder Plugin (Response Formatter)
     await fastify.register(ApiResponder);
+
+    // Global Throttler Plugin (Rate Limiting)
+    await fastify.register(GlobalThrottler);
 
     // Authentication Plugin (JWT Auth, Session Management)
     await fastify.register(DakiyaAuth);

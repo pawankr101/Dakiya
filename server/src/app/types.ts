@@ -4,6 +4,8 @@ import type { HTTP_SERVER } from "../config";
 import type { Request, Server } from "../servers/http-server";
 import type { ApiResponse } from "./response";
 
+export * from '../types';
+
 type HttpServerConfig = typeof HTTP_SERVER;
 export type AppHttpVersion = HttpServerConfig['httpVersion'];
 export type AppHttpSecurity = HttpServerConfig['httpSecurity'];

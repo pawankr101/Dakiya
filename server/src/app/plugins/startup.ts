@@ -1,6 +1,6 @@
 import { fastifyPlugin } from "fastify-plugin";
-import { HLC } from "../../config";
-import { initializeHlc, Nats, saveLatestHlcToCache, updateHlcOffset } from "../../services";
+import { HLC, THROTTLE } from "../../config";
+import { initializeHlc, Nats, saveLatestHlcToCache, Throttler, updateHlcOffset } from "../../services";
 import { Cache, PG } from "../../storage";
 import type { AppFastify, AppPlugin } from "../types";
 
@@ -11,6 +11,11 @@ export const Startup: AppPlugin = fastifyPlugin(async (fastify: AppFastify) => {
 
     // Initialize Cache with NATS
     await Cache.init(Nats);
+
+    // Initialize Throttler with NATS
+    if(THROTTLE.enabled) {
+        await Throttler.init(Nats);
+    }
 
     // Initialize Postgres connection
     await PG.init();

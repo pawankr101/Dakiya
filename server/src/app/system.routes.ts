@@ -1,5 +1,6 @@
 import { Chrono } from "@dakiya/utils";
 import type { FastifySchema } from "fastify";
+import { THROTTLE } from "../config";
 import { Schemas } from "../schemas";
 import { Nats } from "../services";
 import { PG } from "../storage";
@@ -50,6 +51,12 @@ const timeHandler = async () => {
 };
 
 export const SystemRoutes: AppPlugin = async (fastify: AppFastify) => {
-    fastify.get('/health', { schema: HealthSchema }, healthHandler);
-    fastify.get('/time', { schema: TimeSchema }, timeHandler);
+    fastify.get('/health', {
+        schema: HealthSchema,
+        config: { throttle: false }
+    }, healthHandler);
+    fastify.get('/time', {
+        schema: TimeSchema,
+        config: { throttle: THROTTLE.rules.systemTime }
+    }, timeHandler);
 };

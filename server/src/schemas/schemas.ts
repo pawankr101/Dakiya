@@ -112,7 +112,7 @@ export interface RouteSchema {
     }
 
     /** SchemaId for response body, keyed by HTTP status code */
-    response: Record<200, SchemaId> & Partial<Record<Exclude<HttpCode, 200 | 400 | 404 | 500>, SchemaId>>
+    response: Record<200, SchemaId> & Partial<Record<Exclude<HttpCode, 200 | 404 | 500>, SchemaId>>
 }
 
 interface SchemaRef<SI extends SchemaId = SchemaId> { $ref: SI };
@@ -191,9 +191,11 @@ export const Schemas: Schemas = /* @__PURE__ */ (() => {
         loop(def.response as Record<HttpCode, SchemaId>, (schemaId, statusCode) => {
             response[statusCode] = Schemas.ref(schemaId);
         });
-        response[400] = Schemas.ref('ApiErrorWithIssuesSchema');
+        response[400] ??= Schemas.ref('ApiErrorWithIssuesSchema');
         response[404] = Schemas.ref('ApiErrorSchema');
+        response[429] ??= Schemas.ref('ApiErrorSchema');
         response[500] = Schemas.ref('ApiErrorSchema');
+        response[503] ??= Schemas.ref('ApiErrorSchema');
         schema.response = response;
 
         return schema;

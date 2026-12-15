@@ -1,1 +1,2 @@
-export * from './sync.type';
+export * from './sync';
+export * from './throttler';

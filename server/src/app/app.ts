@@ -13,6 +13,21 @@ type ApplicationOptions<hv extends HttpVersion = AppHttpVersion, hs extends Http
     port: number;
 };
 
+const parseTrustProxy = (raw?: string): string | boolean | string[] | ((address: string, hop: number) => boolean) | undefined => {
+    raw = raw?.trim();
+    if (!raw || raw === 'false') return false;
+    if (raw === 'true') return true;
+
+    if (/^\d+$/.test(raw)) {
+        const hops = Number(raw);
+        return (_address: string, hop: number) => hop < hops;
+    }
+
+    return raw.includes(',')
+        ? raw.split(',').map((s) => s.trim()).filter(Boolean)
+        : raw;
+};
+
 export class Application<hv extends HttpVersion = AppHttpVersion, hs extends HttpSecurity = AppHttpSecurity> {
     /** Random Hash for Private Constructor */
     static readonly #staticHash: string = getUuid();
@@ -42,7 +57,8 @@ export class Application<hv extends HttpVersion = AppHttpVersion, hs extends Htt
                 return server.addRequestListener(requestHandler);
             }) as unknown as FastifyServerFactory<Server>,
             genReqId: () => getUuid(true),
-            pluginTimeout: 30000
+            pluginTimeout: 30000,
+            trustProxy: parseTrustProxy(HTTP_SERVER.trustProxy)
         });
     }
 

@@ -1,5 +1,6 @@
+import { THROTTLE } from "config";
 import type { AuthLoginBody, AuthRegisterBody, AuthSessionResponse } from "../../../schemas";
-import { createPasswordHash, createSession, deleteSession, verifyPassword } from "../../../services";
+import { createPasswordHash, createSession, deleteSession, Throttler, verifyPassword } from "../../../services";
 import { createDevice, createUserWithDevice, deactivateDevice, findUserByIdentifier } from "../../../storage/db/repositories";
 import { ApiException } from "../../exception";
 import type { RequestMeta } from "./auth.type";
@@ -71,6 +72,10 @@ export const loginUser = async (payload: AuthLoginBody, meta: RequestMeta): Prom
         }
 
         const token = await createSession(user.id, device.clientId);
+
+        if (THROTTLE.enabled) {
+            Throttler.clear(payload.identifier, THROTTLE.rules.authLoginIdentifier);
+        }
 
         return { token, user, device };
     } catch (error) {
