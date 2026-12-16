@@ -206,7 +206,7 @@ export const DType = /* @__PURE__ */ (() => {
         return DTypeObj.Union([
             DTypeObj.String({ format: 'json-string', description: 'Stringified JSON' }),
             schema
-        ], { default: defaultValue });
+        ], { default: defaultValue }) as DJsonB<S>;
     };
     DTypeObj.DbTable = ((schema, options) => {
         return Type.Intersect([
