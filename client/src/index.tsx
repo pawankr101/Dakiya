@@ -1,5 +1,5 @@
 import { createRoot } from 'react-dom/client';
-import './index.css';
+import './index.scss';
 import { Guards } from '@dakiya/utils';
 import { App } from './app';
 

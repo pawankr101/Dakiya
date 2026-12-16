@@ -5,6 +5,7 @@ import { resolve as resolvePath } from "node:path";
 import { fileURLToPath } from "node:url";
 import { build } from "esbuild";
 import MIME from "mime/lite";
+import { compileAsync } from 'sass';
 
 /******************** CONFIGURATIONS: Start ********************/
 const CWD = fileURLToPath(new URL(".", import.meta.url));
@@ -34,7 +35,7 @@ const CONFIG = {
 
 /************************ Types: Start ************************/
 /**
- * @typedef {{ publicDir: string, entryPoints: [{in: string, out: string}], tsconfig: string, target: Array<string>, isProd?: boolean, cachesIndexHtml?: boolean, logBuildResult?: boolean, alias: {[key: string]: string} }} BuilderOptions
+ * @typedef {{ publicDir: string, srcDir: string, entryPoints: [{in: string, out: string}], tsconfig: string, target: Array<string>, isProd?: boolean, cachesIndexHtml?: boolean, logBuildResult?: boolean, alias: {[key: string]: string} }} BuilderOptions
  * @typedef {{ host: string, port: number, watchDir?: string, watcherDelay?: number }} ServerOptions
  */
 /************************ Types: End *************************/
@@ -47,6 +48,40 @@ const CONFIG = {
 function generateId() {
     return randomBytes(4).toString('hex');
 }
+
+/**
+ * Custom esbuild plugin for global `.scss` and scoped `.module.scss` files.
+ * @param {boolean} isProd
+ * @returns {import('esbuild').Plugin}
+ */
+const scssPlugin = (isProd, srcDir) => ({
+	name: 'dakiya-scss',
+	setup(build) {
+		build.onLoad({ filter: /\.scss$/ }, async (args) => {
+			const result = await compileAsync(args.path, {
+				style: isProd ? 'compressed' : 'expanded',
+				sourceMap: !isProd,
+				loadPaths: srcDir ? [srcDir] : []
+			});
+
+			let contents = result.css;
+			if (!isProd && result.sourceMap) {
+				const encodedMap = Buffer.from(JSON.stringify(result.sourceMap)).toString('base64');
+				contents += `\n/*# sourceMappingURL=data:application/json;base64,${encodedMap} */`;
+			}
+
+			const watchFiles = result.loadedUrls
+				.filter((url) => url.protocol === 'file:')
+				.map((url) => fileURLToPath(url));
+
+			return {
+				contents,
+				loader: args.path.endsWith('.module.scss') ? 'local-css' : 'css',
+				watchFiles
+			};
+		});
+	}
+});
 /************************ utils: End *************************/
 
 /**
@@ -132,7 +167,7 @@ class ProjectBuilder {
      * @param {string} privateHash
      * @param {BuilderOptions} param1
      */
-    constructor(privateHash,{ publicDir, entryPoints, tsconfig, target, alias, isProd, cachesIndexHtml, logBuildResult }) {
+    constructor(privateHash,{ publicDir, srcDir, entryPoints, tsconfig, target, alias, isProd, cachesIndexHtml, logBuildResult }) {
         if (privateHash !== ProjectBuilder.#staticHash) {
             throw new Error(`'ProjectBuilder' class constructor can not be called from outside.`);
         }
@@ -141,6 +176,7 @@ class ProjectBuilder {
 
         this.#buildOptions = {
             ...ProjectBuilder.#DEFAULT_BUILD_OPTIONS,
+            plugins: [scssPlugin(this.#isProd, srcDir)],
             outdir: publicDir,
             entryPoints,
             tsconfig,
@@ -424,6 +460,7 @@ const StaticServer = (() => {
     if (process.argv.includes("--build")) {
         ProjectBuilder.getBuilder({
             publicDir: CONFIG.publicDir,
+            srcDir: CONFIG.srcDir,
             entryPoints: CONFIG.entryPoints,
             tsconfig: CONFIG.tsconfigProd,
             target: CONFIG.target,
