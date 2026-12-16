@@ -1,4 +1,4 @@
-import { THROTTLE } from "config";
+import { THROTTLE } from "../../../config";
 import type { AuthLoginBody, AuthRegisterBody, AuthSessionResponse } from "../../../schemas";
 import { createPasswordHash, createSession, deleteSession, Throttler, verifyPassword } from "../../../services";
 import { createDevice, createUserWithDevice, deactivateDevice, findUserByIdentifier } from "../../../storage/db/repositories";

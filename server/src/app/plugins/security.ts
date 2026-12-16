@@ -19,7 +19,7 @@ export const GlobalSecurity: AppPlugin = fastifyPlugin(async (fastify: AppFastif
 
     // 2. Registering CORS (Access Headers)
     await fastify.register(cors, {
-        origin: [ '*' ],
+        origin: '*',
         methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
         allowedHeaders: [
             "Content-Type",

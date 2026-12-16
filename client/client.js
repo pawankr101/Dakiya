@@ -19,6 +19,10 @@ const CONFIG = {
         { in: resolvePath(CWD, "src", "workers/index.ts"), out: "worker" },
         { in: resolvePath(CWD, "src", "assets/dakiya.ico"), out: "favicon" }
     ],
+    alias: {
+        "@dakiya/utils": resolvePath(CWD, "../packages/utils/src/index.ts"),
+        "@dakiya/schemas": resolvePath(CWD, "../packages/schemas/src/index.ts")
+    },
     target: ["ES2022", "chrome120", "firefox121", "edge120", "safari17"],
     host: process.env.HOST || "127.0.0.1",
     port: Number.parseInt(process.env.PORT, 10) || 4000,
@@ -30,7 +34,7 @@ const CONFIG = {
 
 /************************ Types: Start ************************/
 /**
- * @typedef {{ publicDir: string, entryPoints: [{in: string, out: string}], tsconfig: string, target: Array<string>, isProd?: boolean, cachesIndexHtml?: boolean, logBuildResult?: boolean }} BuilderOptions
+ * @typedef {{ publicDir: string, entryPoints: [{in: string, out: string}], tsconfig: string, target: Array<string>, isProd?: boolean, cachesIndexHtml?: boolean, logBuildResult?: boolean, alias: {[key: string]: string} }} BuilderOptions
  * @typedef {{ host: string, port: number, watchDir?: string, watcherDelay?: number }} ServerOptions
  */
 /************************ Types: End *************************/
@@ -128,7 +132,7 @@ class ProjectBuilder {
      * @param {string} privateHash
      * @param {BuilderOptions} param1
      */
-    constructor(privateHash,{ publicDir, entryPoints, tsconfig, target, isProd, cachesIndexHtml, logBuildResult }) {
+    constructor(privateHash,{ publicDir, entryPoints, tsconfig, target, alias, isProd, cachesIndexHtml, logBuildResult }) {
         if (privateHash !== ProjectBuilder.#staticHash) {
             throw new Error(`'ProjectBuilder' class constructor can not be called from outside.`);
         }
@@ -141,6 +145,7 @@ class ProjectBuilder {
             entryPoints,
             tsconfig,
             target,
+            alias,
             minify: this.#isProd,
             treeShaking: this.#isProd,
             write: this.#isProd,
@@ -422,7 +427,8 @@ const StaticServer = (() => {
             entryPoints: CONFIG.entryPoints,
             tsconfig: CONFIG.tsconfigProd,
             target: CONFIG.target,
-            isProd: true
+            isProd: true,
+            alias: CONFIG.alias,
         }).build();
     } else {
         StaticServer.start(
