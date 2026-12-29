@@ -6,7 +6,9 @@
     "scripts": {
         "generate": "tsx scripts/compiler.ts",
         "clean": "rm -rf dist src/__precompiled__",
-        "build": "npm run clean && npm run generate && tsc"
+        "build": "npm run clean && npm run generate && tsc",
+        "test": "node --import tsx --test \"test/**/*.test.ts\"",
+        "coverage": "node --import tsx --test --experimental-test-coverage --test-coverage-include=\"src/**/*.ts\" --test-coverage-exclude=\"src/__precompiled__/**\" --test-coverage-include-all --test-reporter=spec --test-reporter-destination=stdout --test-reporter=lcov --test-reporter-destination=coverage/lcov.info \"test/**/*.test.ts\""
     },
     "sideEffects": false
 }

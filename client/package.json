@@ -8,6 +8,7 @@
         "build": "node ./client.js --build",
         "start": "node ./client.js",
         "lint": "biome check --config-path=../biome.json ./src",
-        "test": "echo \"Error: no test specified\" && exit 1"
+        "test": "node --import tsx --import ./test/setup.ts --test \"test/**/*.test.{ts,tsx}\"",
+        "coverage": "node --import tsx --import ./test/setup.ts --test --experimental-test-coverage --test-coverage-include=\"src/**/*.{ts,tsx}\" --test-coverage-include-all --test-reporter=spec --test-reporter-destination=stdout --test-reporter=lcov --test-reporter-destination=coverage/lcov.info \"test/**/*.test.{ts,tsx}\""
     }
 }

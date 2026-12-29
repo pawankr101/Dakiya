@@ -10,6 +10,7 @@
         "start": "node ./server.js",
         "start:process": "node ./server.js --process",
         "lint": "biome check --config-path=../biome.json ./src",
-        "test": "echo \"Error: no test specified\" && exit 1"
+        "test": "node --env-file-if-exists=./env/.env.test --import tsx --test --test-concurrency=1 \"test/**/*.test.ts\"",
+        "coverage": "node --env-file-if-exists=./env/.env.test --import tsx --test --test-concurrency=1 --experimental-test-coverage --test-coverage-include=\"src/**/*.ts\" --test-coverage-include-all --test-reporter=spec --test-reporter-destination=stdout --test-reporter=lcov --test-reporter-destination=coverage/lcov.info \"test/**/*.test.ts\""
     }
 }
