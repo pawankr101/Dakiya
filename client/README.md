@@ -11,6 +11,7 @@ Single Page Web Application (SPA) for **Dakiya**, built with **React 19**, **Rea
 * **Local-First Storage:** SQLite integration (`@op-engineering/op-sqlite` / `@sqlite.org/sqlite-wasm`) under `src/storage/`.
 * **Off-Main-Thread Work:** Dedicated Web Worker bundle (`worker.js`) built from `src/workers/index.ts` and invoked via `src/utils/worker.ts`.
 * **Shared Contracts:** Consumes `@dakiya/schemas` (wrapped in `src/schemas/`) and `@dakiya/utils` directly from workspace source.
+* **Testing:** Node.js 26 `node:test` + `node:assert/strict` with Happy DOM (`@happy-dom/global-registrator`), React Testing Library, and a custom ESM loader hook (`test/setup.ts`) for `.scss` / `.module.scss` imports.
 
 ---
 
@@ -38,7 +39,10 @@ client/
 │   ├── index.html          # SPA HTML shell
 │   ├── index.scss          # Global entry stylesheet
 │   └── index.tsx           # React DOM mount entry
-├── test/                   # Client test suite
+├── test/
+│   ├── setup.ts            # Happy DOM globals & .scss/.module.scss ESM loader hook
+│   ├── unit/               # Unit tests mirroring client/src/
+│   └── integration/        # Module-level integration tests (e.g., login, dashboard)
 ├── client.js               # Custom esbuild builder & dev static server
 ├── tsconfig.json           # Development TypeScript configuration
 ├── tsconfig.prod.json      # Strict production TypeScript configuration
@@ -79,4 +83,7 @@ Run inside `client/` (or from root with the `client:` prefix, e.g., `npm run cli
 | `npm start` | `node ./client.js` | Starts the in-memory dev server with file watching at `http://127.0.0.1:4000`. |
 | `npm run build` | `node ./client.js --build` | Creates an optimized production bundle in `client/dist/`. |
 | `npm run lint` | `biome check --config-path=../biome.json ./src` | Runs Biome lint and format checks on `src/`. |
-| `npm test` | *(TBD)* | Runs the client test suite. |
+| `npm test` | `node --import tsx --import ./test/setup.ts --test "test/**/*.test.{ts,tsx}"` | Runs unit and integration tests via `node:test` with Happy DOM and SCSS stubs. |
+| `npm run coverage` | `node --import tsx --import ./test/setup.ts --test --experimental-test-coverage ...` | Runs tests with V8 coverage and writes `coverage/lcov.info`. |
+
+*Tip: Run watch mode with `npm test -- --watch` or filter tests by name with `npm test -- --test-name-pattern="Login"`.*

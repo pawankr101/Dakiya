@@ -32,6 +32,7 @@ packages/schemas/
 │   ├── types/              # Static TypeScript interfaces derived via DTypeOf<typeof Schema>
 │   ├── __precompiled__/    # Auto-generated validators (created by `npm run generate`)
 │   └── index.ts            # Public barrel export
+├── test/                   # Unit & AOT validation tests mirroring src/
 ├── tsconfig.json
 └── package.json
 ```
@@ -69,10 +70,12 @@ Helpers for consistent API contracts: `ApiSchema.query()`, `ApiSchema.body()`, `
 
 ## 📜 Scripts
 
-Run inside `packages/schemas/` (or `npm run schemas:build` from the root):
+Run inside `packages/schemas/` (or from root with the `schemas:` prefix, e.g., `npm run schemas:build`):
 
 | Script | Command | Description |
 | :--- | :--- | :--- |
 | `npm run generate` | `tsx scripts/compiler.ts` | Audits all registered schemas and generates `src/__precompiled__/`. |
 | `npm run clean` | `rm -rf dist src/__precompiled__` | Removes compiled declarations and precompiled validators. |
 | `npm run build` | `npm run clean && npm run generate && tsc` | Full clean, AOT codegen, and `.d.ts` declaration emit into `dist/`. |
+| `npm test` | `node --import tsx --test "test/**/*.test.ts"` | Runs schema and AOT validator tests via `node:test`. |
+| `npm run coverage` | `node --import tsx --test --experimental-test-coverage ...` | Runs tests with V8 coverage (excluding `src/__precompiled__/`) and writes `coverage/lcov.info`. |

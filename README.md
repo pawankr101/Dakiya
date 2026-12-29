@@ -62,6 +62,7 @@ Dakiya is designed around **Consistency**, **Partition Tolerance**, and **Low La
 | **Cloud Database** | PostgreSQL (`postgres`) | Remote source of truth with PL/pgSQL triggers and HLC sync indexes. |
 | **Local Database** | `@op-engineering/op-sqlite`, `@sqlite.org/sqlite-wasm` | Local-first client persistence. |
 | **Validation** | TypeBox (`@dakiya/schemas`) | AOT-compiled validation, serialization, and OpenAPI/Swagger schema generation. |
+| **Testing** | `node:test`, `node:assert/strict`, Happy DOM, React Testing Library | Built-in Node 26 test runner, V8 coverage (`lcov`), and lightweight React component testing. |
 | **Tooling** | TypeScript 7, `esbuild`, Biome, `tsx` | Type checking, custom bundling, formatting/linting, and script execution. |
 
 ---
@@ -94,10 +95,12 @@ Run these commands from the repository root:
 | `npm run build:prod` | Runs production builds for `server` and `client`. |
 | `npm run packages:build` | Builds `@dakiya/utils` and AOT-compiles `@dakiya/schemas`. |
 | `npm run lint` | Runs Biome checks across `server/src` and `client/src`. |
+| `npm test` | Runs unit and integration tests across all four workspaces (`utils`, `schemas`, `server`, `client`). |
+| `npm run coverage` | Runs tests with Node 26 V8 coverage across all workspaces and emits `coverage/lcov.info` reports. |
 | `npm run reinstall` | Clean reinstall: wipes `node_modules` & lockfile, installs dependencies, audits, and builds packages. |
 | `npm run update` | Updates external dependencies via `npm-check-updates` (excluding `@dakiya/*`) and runs `reinstall`. |
 
-Scoped scripts are also available for each workspace (`client:start`, `client:build`, `client:lint`, `server:start`, `server:start:process`, `server:build`, `server:build:prod`, `server:lint`, `utils:build`, `schemas:build`).
+Scoped scripts are also available for each workspace (`client:start`, `client:build`, `client:lint`, `client:test`, `client:coverage`, `server:start`, `server:start:process`, `server:build`, `server:build:prod`, `server:lint`, `server:test`, `server:coverage`, `utils:build`, `utils:test`, `utils:coverage`, `schemas:build`, `schemas:test`, `schemas:coverage`).
 
 ---
 

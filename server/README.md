@@ -50,7 +50,9 @@ server/
 │   ├── workers/            # Worker thread entry point and task methods
 │   ├── env.d.ts            # ProcessEnv type declarations
 │   └── index.ts            # Application entry point
-├── test/                   # Server test suite
+├── test/
+│   ├── unit/               # Unit tests mirroring server/src/ (no DB/NATS required)
+│   └── integration/        # Module-level integration tests (auth, sync, system) via fastify.inject()
 ├── server.js               # Custom esbuild builder & AppRunner (worker/process modes)
 ├── tsconfig.json           # Development TypeScript configuration
 ├── tsconfig.prod.json      # Production TypeScript configuration
@@ -61,7 +63,7 @@ server/
 
 ## ⚙️ Environment Variables
 
-Create an environment file in `server/` (e.g., `.env.dev`) matching `src/env.d.ts`:
+Create an environment file in `server/` (e.g., `.env.dev`, or `.env.test` for integration tests) matching `src/env.d.ts`:
 
 | Variable | Description |
 | :--- | :--- |
@@ -75,7 +77,7 @@ Create an environment file in `server/` (e.g., `.env.dev`) matching `src/env.d.t
 | `DAKIYA_DB_DATABASE` | PostgreSQL database name. |
 | `DAKIYA_DB_USER` | PostgreSQL username. |
 | `DAKIYA_DB_PASSWORD` | PostgreSQL password. |
-| `DAKIYA_DB_DELETE_OLD_DATABASE` | Controls destructive DB reset prompt in non-prod environments. |
+| `DAKIYA_DB_DELETE_OLD_DATABASE` | Controls destructive DB reset prompt in non-prod environments (set to `false` in `.env.test`). |
 | `DAKIYA_NATS_HOST` | NATS server host. |
 | `DAKIYA_NATS_PORT` | NATS server port. |
 | `DAKIYA_NATS_USER` | NATS authentication username. |
@@ -100,4 +102,7 @@ Run inside `server/` (or from root with the `server:` prefix, e.g., `npm run ser
 | `npm run build` | `node ./server.js --build` | Runs a development `esbuild` bundle into `server/dist/`. |
 | `npm run build:prod` | `node ./server.js --build --prod` | Runs a minified production build using `tsconfig.prod.json`. |
 | `npm run lint` | `biome check --config-path=../biome.json ./src` | Runs Biome lint and format checks on `src/`. |
-| `npm test` | *(TBD)* | Runs the server test suite. |
+| `npm test` | `node --env-file-if-exists=.env.test --import tsx --test --test-concurrency=1 "test/**/*.test.ts"` | Runs unit and integration tests via `node:test` (automatically loads `.env.test` if present). |
+| `npm run coverage` | `node --env-file-if-exists=.env.test --import tsx --test --test-concurrency=1 --experimental-test-coverage ...` | Runs tests with V8 coverage and writes `coverage/lcov.info`. |
+
+*Tip: Run watch mode with `npm test -- --watch` or filter tests by name with `npm test -- --test-name-pattern="Auth"`.*

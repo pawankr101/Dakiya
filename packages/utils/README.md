@@ -7,14 +7,16 @@ Minimal-dependency, shared TypeScript utility library providing custom data stru
 ## 📂 Module Overview
 
 ```text
-packages/utils/src/
-├── chrono/     # Date, timestamp, and calendar utilities
-├── ds/         # Data structures (ArrayList, LinkedList, Dictionary, Queue, Stack, Hlc)
-├── errors/     # Structured Exception class with error chaining and JSON serialization
-├── guards/     # Runtime type guards (Guards)
-├── tools/      # ID generators, loop/mapLoop, deep clone, recursive freeze, formatting
-├── types.ts    # Shared utility types (ObjectOf, Func, HttpCode, PossibleTypes)
-└── index.ts    # Public barrel export
+packages/utils/
+├── src/
+│   ├── chrono/     # Date, timestamp, and calendar utilities
+│   ├── ds/         # Data structures (ArrayList, LinkedList, Dictionary, Queue, Stack, Hlc)
+│   ├── errors/     # Structured Exception class with error chaining and JSON serialization
+│   ├── guards/     # Runtime type guards (Guards)
+│   ├── tools/      # ID generators, loop/mapLoop, deep clone, recursive freeze, formatting
+│   ├── types.ts    # Shared utility types (ObjectOf, Func, HttpCode, PossibleTypes)
+│   └── index.ts    # Public barrel export
+└── test/           # Unit tests mirroring src/
 ```
 
 ---
@@ -48,8 +50,11 @@ packages/utils/src/
 
 ## 📜 Scripts
 
-Run inside `packages/utils/` (or `npm run utils:build` from the root):
+Run inside `packages/utils/` (or from root with the `utils:` prefix, e.g., `npm run utils:build`):
 
 | Script | Command | Description |
 | :--- | :--- | :--- |
 | `npm run build` | `rm -rf ./dist && tsc` | Cleans `dist/` and emits TypeScript declaration files (`index.d.ts`). |
+| `npm test` | `node --import tsx --test "test/**/*.test.ts"` | Runs unit tests via `node:test`. |
+| `npm run coverage` | `node --import tsx --test --experimental-test-coverage ...` | Runs tests with V8 coverage and writes `coverage/lcov.info`. |
+````[cite: 1]
