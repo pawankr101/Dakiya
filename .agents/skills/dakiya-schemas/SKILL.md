@@ -11,7 +11,8 @@ Define schemas in `packages/schemas/src/` using `DType` and `ApiSchema`, export 
 1. **Define the schema** in `packages/schemas/src/definitions/`:
    - API contracts → `apis/<module>.ts` via `ApiSchema.query()`, `ApiSchema.body()`, `ApiSchema.success()`, or `ApiSchema.error()`.
    - Entities → `client/entities/`, `server/entities/`, or `shared/entities/` via `DType`.
-   - Set `$id` to match the exported constant name exactly (e.g., `AuthLoginBodySchema`). - Wrap table definitions with `DType.DbTable(schema, { $id })` to automatically intersect `id`, `createdAt`, `updatedAt`, and `hlc`.
+   - Set `$id` to match the exported constant name exactly (e.g., `AuthLoginBodySchema`).
+   - Wrap table definitions with `DType.DbTable(schema, { $id })` to automatically intersect `id`, `createdAt`, `updatedAt`, and `hlc`.
 2. **Export the static type** in `packages/schemas/src/types/` using `DTypeOf<typeof MySchema>` (use `type` for union/intersection schemas like `Message` or `Conversation`; `interface ... extends` for object schemas).
 3. **Register the schema** in `SCHEMA_REGISTRY` inside `packages/schemas/src/core/registry.ts` (and re-export from barrel `index.ts` files).
 4. **Compile and verify** by running `npm run build` in `packages/schemas/` (or `npm run schemas:build` from root).

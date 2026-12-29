@@ -4,7 +4,8 @@
 
 ## Allowed JSON Schema Keywords
 - **Structural:** `type`, `const`, `anyOf`, `allOf`, `properties`, `required`, `items`, `additionalProperties`
-- **Annotations:** `$id`, `title`, `description`, `default`, `examples`, `format`, `pattern`, `minLength`, `maxLength`, `minimum`, `maximum`, `minItems`, `maxItems`, `uniqueItems`, `readOnly` - **Supported `type` values:** `string`, `number`, `boolean`, `object`, `array`  ## Hard Rejections (Build Failures) 1. Registry key does not match `schema.$id` or is not a valid JS identifier.
+- **Annotations:** `$id`, `title`, `description`, `default`, `examples`, `format`, `pattern`, `minLength`, `maxLength`, `minimum`, `maximum`, `minItems`, `maxItems`, `uniqueItems`, `readOnly`
+- **Supported `type` values:** `string`, `number`, `boolean`, `object`, `array`  ## Hard Rejections (Build Failures) 1. Registry key does not match `schema.$id` or is not a valid JS identifier.
 2. Any keyword outside the allowed lists above (e.g., `oneOf`, `not`, `patternProperties`, `nullable`).
 3. `additionalProperties` set to anything other than `false`.
 4. `type: 'array'` missing an `items` schema.

@@ -20,3 +20,12 @@
 - Incoming `SchemaValidationError` returns `400` `{ requestId, code: 'DAKIYA_VALIDATION_ERROR', message, issues }`.
 - Outgoing serialization `SchemaValidationError` logs the schema mismatch and returns `500 INTERNAL_SERVER_ERROR`.
 - `ApiException` returns `error.httpCode` with `{ requestId, code, message }`.
+
+## Throttling (`plugins/throttler.ts` & `config/throttle.ts`)
+- **Global baseline:** `THROTTLE.rules.global` runs on `onRequest` for every route except Swagger (`/docs`) and routes with `config: { throttle: false }` (e.g., `/health`).
+- **Route rules:** Pass a rule or array of rules via `config: { throttle }` (runs in `preHandler`, after auth and body validation).
+- **Module rules:** Use `applyThrottle(fastify, rules)` inside a module plugin to apply rules across all routes in that module.
+- **Boot-time validation (`onRoute`):**
+  - `keyBy: 'user'` requires `auth: true` in `Schemas.route()`, otherwise startup throws `DAKIYA_THROTTLER_CONFIG_ERROR`.
+  - `keyBy: 'identifier'` requires `request.body` in `Schemas.route()`, otherwise startup throws `DAKIYA_THROTTLER_CONFIG_ERROR`.
+- **Fail-closed behavior:** Rules with `failClosed: true` return `503 THROTTLE_UNAVAILABLE` if NATS is unreachable; exceeded limits return `429 TOO_MANY_REQUESTS` with `X-RateLimit-*` and `Retry-After` headers.

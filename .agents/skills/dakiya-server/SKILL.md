@@ -23,6 +23,8 @@ Every feature module has 5 files:
 - **Reuse Workspace Packages:** Use `@dakiya/schemas` (via `server/src/schemas`) and `@dakiya/utils` (`Guards`, `loop`, `Hlc`, `Chrono`, `Exception`).
 - **No Heavy Deps:** Do NOT add `dotenv`, `zod`, `jest`, `vitest`, or ORMs.
 - **Tests:** Mirror `server/src/` in `server/test/unit/` and group module tests under `server/test/integration/<module>/`. Use `node:test` and `node:assert/strict`. Run `npm test` in `server/` (or `npm run server:test` from root).
+- **Server Schema Registration:** After adding a schema in `@dakiya/schemas`, you MUST also register its `<SchemaId>Validator` in `VALIDATORS` inside `server/src/schemas/schemas.ts` (and re-export its type there if needed), or `GlobalSchemas` will throw `DAKIYA_SCHEMA_ERROR` at startup.
+- **Route Schemas:** `Schemas.route()` auto-injects `400` (`ApiErrorWithIssuesSchema`), `404`, `429`, `500`, and `503` (`ApiErrorSchema`)—only declare `200` and domain-specific error codes (`401`, `403`, `409`).
 
 ## References
 - Full module scaffolding template: [references/modules.md](references/modules.md)
