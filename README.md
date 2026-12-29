@@ -1,10 +1,10 @@
 # 📬 Dakiya
 
-**Dakiya** is an enterprise-grade, real-time collaboration and communication platform. Engineered with a strict **local-first architecture** and a high-performance **Fastify & NATS JetStream** backend, it ensures seamless, low-latency communication even in unstable network conditions. It goes beyond simple chat by offering advanced group governance, duplex media streaming, robust offline capabilities, and a Bring-Your-Own-Storage (BYOS) model.
+**Dakiya** is a real-time collaboration and communication platform engineered with a **local-first architecture** and a high-performance **Fastify 5 & NATS JetStream** backend. It delivers low-latency messaging, offline-first synchronization via **Hybrid Logical Clocks (HLC)**, granular group governance, and a Bring-Your-Own-Storage (BYOS) backup model.
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE.md)
 [![Security Policy](https://img.shields.io/badge/Security-Policy-brightgreen.svg)](SECURITY.md)
-![Node.js](https://img.shields.io/badge/Node.js-%3E%3D24-339933?logo=nodedotjs)
+![Node.js](https://img.shields.io/badge/Node.js-%3E%3D26-339933?logo=nodedotjs)
 ![React](https://img.shields.io/badge/React-19-61DAFB?logo=react)
 ![Fastify](https://img.shields.io/badge/Fastify-5.x-Black?logo=fastify)
 ![TypeScript](https://img.shields.io/badge/TypeScript-7.0-3178C6?logo=typescript)
@@ -12,32 +12,43 @@
 
 ---
 
-## 🏗️ Architecture & Core Philosophy
+## 📦 Workspaces
 
-Dakiya is built on the principles of **Consistency**, **Partition Tolerance**, and **Low Latency** (CAP theorem considerations).
+Dakiya is organized as an npm workspaces monorepo. See each workspace's documentation for architecture details, environment variables, and local commands:
 
-*   **Local-First & BYOS (Bring-Your-Own-Storage):** The application treats the local device (via `op-sqlite`) as the primary data source. UI updates are instantaneous (zero-lag), while a background sync engine handles synchronization using **Hybrid Logical Clocks (HLC)**.
-*   **Event-Driven Sync:** Powered entirely by **NATS JetStream** for robust, guaranteed message distribution, delivery queues, and real-time WebSockets delivery.
-*   **AOT Schema Validation:** Utilizes TypeBox with custom Ahead-of-Time (AOT) compilation (`@dakiya/schemas`) to ensure zero-overhead runtime validation and absolute parity between the frontend and backend.
-*   **Custom Build Orchestration:** Both the client and server avoid standard bundler bloat by utilizing highly optimized, custom Node.js build scripts (`client.js` and `server.js`) powered by `esbuild`.
-*   **Custom Threading Model:** The backend leverages a custom-built worker thread pool (`ThreadStack` and `Queue`) for heavy computations without blocking the Fastify event loop.
+| Workspace | Package Name | Description | Documentation |
+| :--- | :--- | :--- | :--- |
+| `client/` | `dakiya-client` | React 19 SPA with SCSS Modules, Web Workers, and local-first SQLite | [client/README.md](client/README.md) |
+| `server/` | `dakiya-server` | Fastify 5 API & WebSocket server with PostgreSQL, NATS KV, and Worker Threads | [server/README.md](server/README.md) |
+| `packages/schemas/` | `@dakiya/schemas` | AOT-compiled TypeBox schemas, validators, and shared entity/API types | [packages/schemas/README.md](packages/schemas/README.md) |
+| `packages/utils/` | `@dakiya/utils` | Minimal-dependency data structures, HLC, type guards, and chrono/error utilities | [packages/utils/README.md](packages/utils/README.md) |
 
 ---
 
-## ✨ Comprehensive Features
+## 🏗️ Architecture & Core Philosophy
+
+Dakiya is designed around **Consistency**, **Partition Tolerance**, and **Low Latency**:
+
+* **Local-First & BYOS:** The client treats local SQLite (`op-sqlite` / `sqlite-wasm`) as its primary read/write store for instant UI responsiveness, syncing deltas with PostgreSQL via **Hybrid Logical Clocks (HLC)**.
+* **NATS JetStream & KV Backbone:** Uses NATS KV for distributed caching, session storage, and token-bucket rate limiting (`Throttler`), alongside JetStream for event-driven delivery.
+* **AOT Schema Validation (`@dakiya/schemas`):** Compiles TypeBox schemas Ahead-of-Time into standalone validators and serializers so client and server share strict runtime contracts with minimal overhead.
+* **Custom `esbuild` Orchestration:** Both `client/client.js` and `server/server.js` are custom, minimal-dependency build and dev runners powered directly by `esbuild`.
+* **Off-Main-Thread Processing:** Uses a custom Node.js Worker Thread pool (`Thread` / `ThreadStack`) on the backend and Web Workers on the frontend to keep event loops responsive.
+
+---
+
+## ✨ Features
 
 ### 💬 Messaging & Collaboration
-*   **Diverse Conversations:** Support for Direct, Group, Channel, System, and Self-conversations.
-*   **Rich Media Sharing:** Share text, pictures, audio, videos, documents (PDF, DOCX), location coordinates, interactive polls, and calendar events.
-*   **Message Interactions:** Support for message editing, forwarding, emoji reactions, threaded replies, and message pinning.
-*   **Media Center (Calls):** High-quality, duplex audio and video streams with screen sharing (live doodling), call recording capabilities, and robust handling for disconnections.
-*   **Group Governance:** Granular role-based access control (Owner, Admin, Member), admin-only messages, invite restrictions, and automated ownership transfer logic built directly into PostgreSQL triggers.
+* **Conversation Types:** Direct, Group, Channel, System, and Self conversations.
+* **Rich Content:** Text, images, audio, video, documents, contacts (vCard), locations, interactive polls, and calendar events.
+* **Message Lifecycle:** Versioned message chains (`root_id` + `version`), replies, forwarding, emoji reactions, pinning, and localized vs. global deletions (`message_exclusions` and tombstone chains).
+* **Group Governance:** Role-based access control (`owner`, `admin`, `member`) with automated ownership transfer and tombstone immutability enforced directly via PostgreSQL triggers.
+* **Media & Calls (Planned/In Progress):** Duplex WebRTC audio/video calling, screen sharing, and call recording.
 
-### 🔐 Identity, Profile & Settings
-*   **Flexible Login Options:** Sign in with Email/Mobile/Username + Password, OTP, or third-party OAuth providers (Google, Facebook, LinkedIn, GitHub, Microsoft).
-*   **Privacy Controls:** Manage visibility settings (Everyone/Contacts/Nobody) for Profile Picture (DP), Last Seen, DOB, and Bio/About. 
-*   **Account & Data Management:** Automated backup and restore controls (Daily/Weekly/Monthly, Wi-Fi only options), Two-Factor Authentication (SMS, Email, TOTP), and linked device management.
-*   **Custom Notifications:** Configure vibration, sound, popups, and email notifications for individual or group chats with "Mute Until" capabilities.
+### 🔐 Identity, Privacy & Controls
+* **Authentication:** Email/username/mobile + scrypt-hashed password login, JWT (`jws`) session tokens backed by NATS KV, and device registration/revocation.
+* **Privacy & Settings:** Granular visibility (`everyone` / `contacts` / `nobody`) for email, profile picture, DOB, bio, and last seen; 2FA (SMS, email, TOTP) and BYOS backup preferences.
 
 ---
 
@@ -45,124 +56,79 @@ Dakiya is built on the principles of **Consistency**, **Partition Tolerance**, a
 
 | Layer | Technology | Primary Role |
 | :--- | :--- | :--- |
-| **Frontend** | React 19, Tailwind CSS 4, MUI | SPA Framework, utility-first styling, and accessible UI components. |
-| **Backend** | Node.js (v24+), Fastify 5 | High-throughput API and WebSocket server. |
-| **Message Broker**| NATS JetStream & NATS KV | Event-driven pub/sub, delivery queues, and high-speed in-memory caching. |
-| **Cloud Database**| PostgreSQL (`postgres.js`) | Remote source of truth with complex triggers for data integrity and immutability. |
-| **Local Database**| `op-sqlite` | High-performance local-first persistence layer. |
-| **Security** | JWT (JWS), Fastify Helmet/CORS | Secure, stateless authentication and strict CSP policies. |
-| **Validation** | TypeBox | End-to-end type safety and schema validation. |
-| **Tooling** | BiomeJS, TypeScript 7, esbuild | Ultra-fast formatting, linting, strict typing, and custom orchestration. |
+| **Frontend** | React 19, React Router 7, SCSS / SCSS Modules | SPA framework, routing, and modular styling (`sass` + custom `esbuild` plugin). |
+| **Backend** | Node.js `>=26`, Fastify 5, `ws` | High-throughput HTTP/1.1, HTTP/2, and WebSocket server. |
+| **Message Broker & Cache** | NATS JetStream & NATS KV | Distributed caching, session store, token-bucket rate limiting, and messaging. |
+| **Cloud Database** | PostgreSQL (`postgres`) | Remote source of truth with PL/pgSQL triggers and HLC sync indexes. |
+| **Local Database** | `@op-engineering/op-sqlite`, `@sqlite.org/sqlite-wasm` | Local-first client persistence. |
+| **Validation** | TypeBox (`@dakiya/schemas`) | AOT-compiled validation, serialization, and OpenAPI/Swagger schema generation. |
+| **Tooling** | TypeScript 7, `esbuild`, Biome, `tsx` | Type checking, custom bundling, formatting/linting, and script execution. |
 
 ---
 
-## 📂 System Architecture & Directory Structure
+## 📂 Repository Structure
 
-Dakiya maintains a strict monorepo structure utilizing npm workspaces to decouple business logic, schemas, and utilities.
-
-```bash
+```text
 Dakiya/
-├── client/                 # React 19 Frontend SPA
-│   ├── src/
-│   │   ├── app/            # Core routing, UI components, and views
-│   │   ├── schemas/        # Local schema registry integrations
-│   │   ├── storage/        # op-sqlite connection and local queries
-│   │   ├── types/          # Frontend-specific TypeScript definitions
-│   │   └── workers/        # Web Workers for off-main-thread processing
-│   ├── client.js           # Custom esbuild orchestrator for the frontend
-│   └── package.json  
-├── server/                 # Fastify Backend API
-│   ├── src/
-│   │   ├── app/            # Application logic, routers, plugins (Swagger, Security)
-│   │   ├── schemas/        # AOT Compiled TypeBox schema registry
-│   │   ├── servers/        # Dual HTTP/1 & HTTP/2 + WebSocket server wrapper
-│   │   ├── services/       # Auth (JWT) and NATS JetStream services
-│   │   ├── storage/        # PostgreSQL connection, Cache (NATS KV), and Sync Repos
-│   │   └── workers/        # Node.js Worker Threads pool for heavy processing
-│   ├── server.js           # Custom esbuild orchestrator for the backend
-│   └── package.json
-├── packages/               
-│   ├── schemas/            # @dakiya/schemas (AOT Compiled TypeBox Validators)
-│   │   ├── scripts/        # Custom compiler to generate standalone validators
-│   │   └── src/            # Shared Entities (User, Message, Conversation)
-│   └── utils/              # @dakiya/utils (High-Performance Custom Utilities)
-│       └── src/
-│           ├── chrono/     # Time, Date, and Epoch utilities
-│           ├── ds/         # Custom Data Structures (LinkedList, Dictionary, Queue, HLC)
-│           ├── errors/     # Standardized Exception handling
-│           └── guards/     # Advanced Type Guards
-├── docs/                   # DB Schemas, Design Specs, and JSON configurations
-├── biome.json              # Unified Monorepo Linter/Formatter rules
-└── package.json            # Workspace orchestration
+├── client/                 # React 19 SPA (see client/README.md)
+├── server/                 # Fastify 5 Backend API (see server/README.md)
+├── packages/
+│   ├── schemas/            # @dakiya/schemas (see packages/schemas/README.md)
+│   └── utils/              # @dakiya/utils (see packages/utils/README.md)
+├── docs/                   # Database design, architecture specs, SSL cert guide, static JSON data
+├── biome.json              # Unified monorepo linter and formatter rules
+├── codebook.toml           # Spellchecker dictionary
+└── package.json            # Root workspace scripts and hoisted dependencies
 ```
 
 ---
 
-## 📜 Available Workspace Scripts
+## 📜 Root Workspace Scripts
 
-The root `package.json` acts as the mission control for the monorepo. You can run these commands from the root directory:
+Run these commands from the repository root:
 
 | Script | Description |
 | :--- | :--- |
-| `npm start` | Concurrently starts the client and server development environments. |
-| `npm run build` | Builds both the client and server for development. |
-| `npm run build:prod` | Executes custom `client.js` and `server.js` production builds with minification and tree-shaking. |
-| `npm run lint` | Runs BiomeJS to check formatting and linting across the entire monorepo. |
-| `npm run reinstall` | Hard reset: removes `node_modules`, lockfiles, reinstalls, and builds shared packages. |
-| `npm run update` | Upgrades all dependencies across workspaces via `npm-check-updates`. |
-| `npm run packages:build` | AOT compiles `@dakiya/schemas` and builds `@dakiya/utils`. |
+| `npm start` | Concurrently starts both the `server` and `client` development servers. |
+| `npm run build` | Runs development builds for both `server` and `client`. |
+| `npm run build:prod` | Runs production builds for `server` and `client`. |
+| `npm run packages:build` | Builds `@dakiya/utils` and AOT-compiles `@dakiya/schemas`. |
+| `npm run lint` | Runs Biome checks across `server/src` and `client/src`. |
+| `npm run reinstall` | Clean reinstall: wipes `node_modules` & lockfile, installs dependencies, audits, and builds packages. |
+| `npm run update` | Updates external dependencies via `npm-check-updates` (excluding `@dakiya/*`) and runs `reinstall`. |
 
-*You can also run specific scoped scripts like `npm run client:start`, `npm run server:build`, or `npm run server:start:process` if you need to manage them individually.*
+Scoped scripts are also available for each workspace (`client:start`, `client:build`, `client:lint`, `server:start`, `server:start:process`, `server:build`, `server:build:prod`, `server:lint`, `utils:build`, `schemas:build`).
 
 ---
 
 ## ⚙️ Getting Started
 
 ### Prerequisites
-*   **Node.js**: v24.0.0 or higher.
-*   **PostgreSQL**: Running instance with a database created.
-*   **NATS Server**: Running instance for JetStream and KV Cache.
+* **Node.js** `>=26` (enforced via `engine-strict`)
+* **PostgreSQL** (running instance)
+* **NATS Server** with JetStream enabled
 
-### Environment Setup
-1. Copy the environment template in the server directory (e.g., `.env.example` to `.env.dev`).
-2. Update the variables (`DAKIYA_DB_HOST`, `DAKIYA_NATS_HOST`, `DAKIYA_JWT_SECRET`, etc.).
-
-### Installation & Execution
+### Setup & Run
 ```bash
 # 1. Clone the repository
-git clone https://github.com/pawankr101/Dakiya.git
+git clone [https://github.com/pawankr101/Dakiya.git](https://github.com/pawankr101/Dakiya.git)
 cd Dakiya
 
-# 2. Install dependencies and build shared packages
-npm run reinstall
+# 2. Install dependencies and build workspace packages
+npm install
+npm run packages:build
 
-# 3. Start the development servers (Frontend & Backend)
+# 3. Configure server environment variables (see server/README.md)
+
+# 4. Start both client and server in development mode
 npm start
 ```
-*Note: On the first run, the backend will automatically connect to PostgreSQL and initialize all necessary tables, enums, triggers, and indexes.*
+
+> On first startup, the server connects to PostgreSQL and initializes required databases, enums, tables, indexes, and PL/pgSQL triggers.
 
 ---
 
-## 🔮 Future Roadmap
+## 🛡️ Security & License
 
-Based on our design documents, Dakiya is actively evolving toward a more intelligent and autonomous collaboration platform:
-
-*   **Smart Suggestions & AI:** Implementing local speech recognition and AI-powered contact/reply suggestions.
-*   **Decentralization:** Moving towards a fully decentralized, peer-to-peer architecture for greater user autonomy and reduced server reliance.
-*   **Enhanced Group Calls:** Adding support for dynamically inviting and adding more participants to ongoing duplex media streams.
-
----
-
-## 🛡️ Security Policy
-
-We take the security of Dakiya very seriously. If you discover a security vulnerability, we appreciate your help in disclosing it to us in a responsible manner.
-
-**🚨 Please do not report security vulnerabilities through public GitHub issues, discussions, or pull requests.**
-
-Review our full [Security Policy](SECURITY.md) for instructions on how to report issues privately.
-
----
-
-## 🤝 Contributing
-
-Contributions are what make the open-source community an amazing place to learn, inspire, and create. Any contributions you make are greatly appreciated. If you have ideas for improvements or want to fix a bug, please open an issue or submit a pull request.
+* **Security:** Do not report vulnerabilities via public issues. Follow the instructions in [SECURITY.md](SECURITY.md).
+* **License:** Licensed under the [MIT License](LICENSE.md).
