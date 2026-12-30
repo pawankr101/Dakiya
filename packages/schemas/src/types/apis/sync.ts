@@ -1,4 +1,4 @@
-import type { DTypeOf } from '../../core';
+import type { DTypeOf } from '../../core/schema';
 import type { SyncChangeSchema, SyncPullQuerySchema, SyncPullResponseSchema } from '../../definitions/apis/sync';
 
 export interface SyncChange extends DTypeOf<typeof SyncChangeSchema> {}

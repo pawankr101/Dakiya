@@ -1,4 +1,4 @@
-import type { DTypeOf } from '../../core';
+import type { DTypeOf } from '../../core/schema';
 import type {
     ClientConversationMemberSchema,
     ClientConversationSchema,

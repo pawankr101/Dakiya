@@ -1,4 +1,4 @@
-import { type DArray, type DBoolean, type DHlc, type DNonEmptyObject, type DObject, type DObjectOptionsWithId, type DOptional, type DProperties, type DSchema, type DSchemaWith$id, type DString, DType, type DTypeOf, type DUuid } from "../../core";
+import { type DArray, type DBoolean, type DHlc, type DNonEmptyObject, type DObject, type DObjectOptionsWithId, type DOptional, type DProperties, type DSchema, type DSchemaWith$id, type DString, DType, type DTypeOf, type DUuid } from "../../core/schema";
 
 export interface DApiError extends DSchemaWith$id, DObject<{
     requestId: DUuid;

@@ -1,4 +1,4 @@
-import type { DTypeOf } from '../../core';
+import type { DTypeOf } from '../../core/schema';
 import type { SystemHealthSuccessSchema, SystemTimeResponseSchema } from '../../definitions/apis/system';
 
 export interface SystemHealthSuccess extends DTypeOf<typeof SystemHealthSuccessSchema> {}

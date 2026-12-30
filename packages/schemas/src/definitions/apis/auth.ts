@@ -1,4 +1,4 @@
-import { DType } from "../../core";
+import { DType } from "../../core/schema";
 import { DeviceSchema, UserSchema } from "../server";
 import { PlatformSchema } from "../shared";
 import { ApiSchema } from "./api";

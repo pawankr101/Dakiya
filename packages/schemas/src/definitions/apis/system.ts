@@ -1,4 +1,4 @@
-import { DType } from "../../core";
+import { DType } from "../../core/schema";
 import { ApiSchema } from "./api";
 
 const ServiceStatusSchema = DType.Object({

@@ -1,4 +1,4 @@
-import type { DHlc, DTypeOf } from '../../core';
+import type { DHlc, DTypeOf } from '../../core/schema';
 import type { ApiErrorSchema, ApiErrorWithIssuesSchema } from '../../definitions/apis';
 
 export * from './auth';

@@ -5,7 +5,8 @@ import { fileURLToPath } from "node:url";
 import { Code } from "typebox/compile";
 import Format, { type TFormatCheckFunction } from "typebox/format";
 import { Intern } from "typebox/schema";
-import { type DSchemaWith$id, SCHEMA_REGISTRY, type SchemaId } from "../src/core";
+import { SCHEMA_REGISTRY, type SchemaId } from "../src/core/registry";
+import type { DSchemaWith$id } from "../src/core/schema";
 
 Format.Set("json-string", (value) => {
     try {
@@ -447,7 +448,8 @@ const ValidatorCompiler = (() => {
         "typebox/error": { types: ["TLocalizedValidationError"] },
         "typebox/format": { default: "Format" },
         "typebox/value": { named: ["Errors"] },
-        "../core": { types: ["DSchemaWith$id", "DTypeOf", "SchemaRegistry"] }
+        "../core/registry": { types: ["SchemaRegistry"] },
+        "../core/schema": { types: ["DSchemaWith$id", "DTypeOf"] }
     };
 
     function collectDynamicImportedModules(compiled: readonly CompiledSchema[]): Record<ModuleName, ModuleImportSpec> {

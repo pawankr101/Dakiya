@@ -1,4 +1,4 @@
-import { type DSchema, DType, } from "../../core";
+import { type DSchema, DType, } from "../../core/schema";
 import { ConversationMemberSchema, ConversationSchema, UserRelationshipSchema, UserSchema } from "../server";
 import { MessageReactionSchema, MessageSchema } from "../shared";
 import { ApiSchema } from "./api";
