@@ -2,7 +2,7 @@
 
 The example adds `POST /note`. Replace `Note`/`note` with your feature name.
 Do the steps in order. To add a route to an existing module, edit its files instead of creating new ones.
-If the data must be saved and there is no query for it, also follow "Database" in `server.md`.
+If the data must be saved and there is no query for it, also follow `postgres.md`.
 
 ## 1. Schema: create `packages/schemas/src/definitions/apis/note.ts`
 ```ts
@@ -18,7 +18,20 @@ export const NoteResponseSchema = ApiSchema.success(DType.Object({
 }), { $id: 'NoteResponseSchema', description: 'Note saved' });
 ```
 
-## 2. Export it: add to `packages/schemas/src/definitions/apis/index.ts`
+## 2. Export schema & types
+Add to `packages/schemas/src/definitions/apis/index.ts`:
+```ts
+export * from './note';
+```
+Create `packages/schemas/src/types/apis/note.ts`:
+```ts
+import type { DTypeOf } from '../../core';
+import type { NoteBodySchema, NoteResponseSchema } from '../../definitions/apis/note';
+
+export interface NoteBody extends DTypeOf<typeof NoteBodySchema> {}
+export interface NoteResponse extends DTypeOf<typeof NoteResponseSchema> {}
+```
+Add to `packages/schemas/src/types/apis/index.ts`:
 ```ts
 export * from './note';
 ```
@@ -33,6 +46,7 @@ Add to the `VALIDATORS` object:
     NoteBodySchema: NoteBodySchemaValidator,
     NoteResponseSchema: NoteResponseSchemaValidator,
 ```
+Never import `@dakiya/schemas` directly anywhere else in `server/`—always import from `server/src/schemas`.
 
 ## 5. Create `server/src/app/modules/note/note.type.ts`
 ```ts

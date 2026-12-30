@@ -1,12 +1,13 @@
 # Code style
 
 When editing a file, match that file. These rules are for new code. Do not restyle old code.
+Do not run `biome check --write` (`biome.json` uses tabs, while `src/` uses 4 spaces).
 
 ## Format
 - 4 spaces in `src/`. Tabs in `test/` files.
 - Semicolons. Single quotes in new files.
 - `import type { X }` for types only. Node built-ins use `node:` (`node:crypto`).
-- Other workspaces by package name (`@dakiya/utils`), never by relative path.
+- Other workspaces by package name (`@dakiya/utils`), never by relative path. Exception: in `server/` and `client/`, never import `@dakiya/schemas` directly outside `src/schemas/schemas.ts`—always import `Schemas` and schema types through `src/schemas`.
 
 ## Names
 | Thing | Style | Example |
@@ -36,7 +37,8 @@ When editing a file, match that file. These rules are for new code. Do not resty
 
 - `process.env` is read only in `config/`.
 - `services/` and `storage/` never import from `app/`.
-- Every folder that exports has an `index.ts` with `export * from './file';`. Add your file to it.
+- `@dakiya/schemas` is imported ONLY inside `server/src/schemas/schemas.ts` and `client/src/schemas/schemas.ts`. All other code in `server/` and `client/` must import `Schemas` and schema types via `src/schemas`.
+- Every folder that exports has an `index.ts` (using `export * from './file';`, or explicit named re-exports like `export { Profile } from './profile/profile';` to match the folder). Add your file to it.
 - Named exports only. No `export default`.
 
 ## Functions and objects

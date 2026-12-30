@@ -1,6 +1,6 @@
 ---
 name: dakiya
-description: How to work in the Dakiya repo - add endpoints, change schemas, server, client or utils code, follow code style, and verify. Use for any code change or review in this repository.
+description: How to work in the Dakiya repo - add endpoints, change schemas, server, Postgres, client or utils code, follow code style, and verify. Use for any code change or review in this repository.
 ---
 # Dakiya
 
@@ -12,6 +12,7 @@ Before writing new code, also read `code-style.md`.
 | New HTTP endpoint | `add-endpoint.md` |
 | New or changed data shape | `schema.md` |
 | Change existing server code | `server.md` |
+| Write SQL, tables, indexes, triggers, or DB queries | `postgres.md` |
 | Change client (UI) code | `client.md` |
 | Create a file, or write or review code | `code-style.md` |
 | Write or use a helper | `utils.md` |

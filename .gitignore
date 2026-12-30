@@ -53,3 +53,6 @@ Thumbs.db
 
 # Temporory experiments folder
 /experiments
+
+# Agent planning scratchpads
+tasks/

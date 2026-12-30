@@ -23,8 +23,9 @@ export function Profile() {
 Reusable pieces go in `app/components/<name>/`. Global styles go in `index.scss`.
 No Tailwind, no CSS-in-JS. Do not change the bundler (`client/client.js`).
 
-## Validation
-In `schemas/schemas.ts` add the validator to `VALIDATORS`, call `Schemas.init()` once, then `Schemas.getSchema('UserSchema').isValid(data)`.
+## Schemas & validation
+Never import `@dakiya/schemas` directly outside `client/src/schemas/schemas.ts`. Import `Schemas` and schema types from `client/src/schemas`.
+To register a validator: add it to `VALIDATORS` in `schemas/schemas.ts`, call `Schemas.init()` once, then use `Schemas.getSchema('UserSchema').isValid(data)`.
 
 ## Data
 Use native `fetch`. Every local change to a synced row needs `Hlc.generate().toString()`. Call `Hlc.init` once first.
